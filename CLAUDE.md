@@ -21,6 +21,9 @@
 
 - Mocking input() sequences: use `inputs = iter([...]); monkeypatch.setattr("builtins.input", 
   lambda _: next(inputs))` — do not use side_effect directly on builtins.input
+
+- Project requires `git init` before any git commands — repo was not initialized at project start
+- Always check .gitignore exists before first commit-venv/ and .env must be excluded
 ## Commands
 - Run chatbot: `python api_call/api_call.py`
 - Run experiments: `python api_call/api_call2.py`
