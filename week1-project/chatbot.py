@@ -29,12 +29,19 @@ _OUTPUT_COST = 15.00 / 1_000_000
 _CACHE_WRITE = 3.75  / 1_000_000
 _CACHE_READ  = 0.30  / 1_000_000
 
+# UX: fail fast with a clear message instead of a cryptic SDK error on first call
+if not os.getenv("ANTHROPIC_API_KEY"):
+    sys.exit("Error: ANTHROPIC_API_KEY is not set.")
+
 client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
 
 def call_with_retry(history: list, max_retries: int = 3):
+    last_exc = None
     for attempt in range(max_retries):
         try:
+            # Reprint label on every attempt so output is never unlabeled after a retry
+            print("Assistant: ", end="", flush=True)
             full_text = ""
             with client.messages.stream(
                 model="claude-sonnet-4-5",
@@ -49,22 +56,28 @@ def call_with_retry(history: list, max_retries: int = 3):
                 usage = final.usage
             print()
             return full_text, usage
-        except anthropic.RateLimitError:
-            wait = 2 ** attempt
-            print(f"\n[Rate limited. Retrying in {wait}s...]")
-            time.sleep(wait)
+        except anthropic.RateLimitError as e:
+            last_exc = e
+            if attempt < max_retries - 1:
+                wait = 2 ** attempt
+                print(f"\n[Rate limited. Retrying in {wait}s...]")
+                time.sleep(wait)
         except anthropic.APIStatusError as e:
             if e.status_code == 529:
-                wait = 2 ** attempt
-                print(f"\n[API overloaded (529). Retrying in {wait}s...]")
-                time.sleep(wait)
+                last_exc = e
+                if attempt < max_retries - 1:
+                    wait = 2 ** attempt
+                    print(f"\n[API overloaded (529). Retrying in {wait}s...]")
+                    time.sleep(wait)
             else:
                 raise
-        except (anthropic.APIConnectionError, anthropic.APITimeoutError):
-            wait = 2 ** attempt
-            print(f"\n[Network error. Retrying in {wait}s...]")
-            time.sleep(wait)
-    raise RuntimeError("API call failed after 3 retries.")
+        except (anthropic.APIConnectionError, anthropic.APITimeoutError) as e:
+            last_exc = e
+            if attempt < max_retries - 1:
+                wait = 2 ** attempt
+                print(f"\n[Network error. Retrying in {wait}s...]")
+                time.sleep(wait)
+    raise RuntimeError(f"API call failed after {max_retries} retries.") from last_exc
 
 
 def _turn_cost(input_tokens, output_tokens, cache_read, cache_creation):
@@ -100,13 +113,19 @@ def cmd_help():
 
 
 def cmd_save(history: list):
-    save_dir = Path(__file__).parent / "conversations"
-    save_dir.mkdir(exist_ok=True)
-    ts   = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-    path = save_dir / f"conversation_{ts}.json"
-    with open(path, "w") as f:
-        json.dump(history, f, indent=2)
-    print(f"[Saved to {path}]")
+    if not history:
+        print("[Nothing to save.]")
+        return
+    try:
+        save_dir = Path(__file__).parent / "conversations"
+        save_dir.mkdir(exist_ok=True)
+        ts   = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        path = save_dir / f"conversation_{ts}.json"
+        with open(path, "w") as f:
+            json.dump(history, f, indent=2)
+        print(f"[Saved to {path}]")
+    except OSError as e:
+        print(f"[Save failed: {e}]")
 
 
 def cmd_history(history: list):
@@ -114,7 +133,14 @@ def cmd_history(history: list):
         print("[No messages yet.]")
         return
     for msg in history:
-        print(f"\n--- {msg['role'].upper()} ---\n{msg['content']}")
+        content = msg["content"]
+        if isinstance(content, list):
+            # Guard against tool-result / image blocks returning [{...}] verbatim
+            content = " ".join(
+                block.get("text", str(block)) if isinstance(block, dict) else str(block)
+                for block in content
+            )
+        print(f"\n--- {msg['role'].upper()} ---\n{content}")
     print()
 
 
@@ -136,10 +162,15 @@ def cmd_cost(totals: dict):
 
 
 def main():
-    store      = ConversationStore()
-    session_id = store.create_session(SYSTEM_PROMPT)
-    history    = []
-    totals     = {"input": 0, "output": 0, "cache_read": 0, "cache_creation": 0}
+    # Minor: wrap store init so a bad DB path gives a clean message, not a raw traceback
+    try:
+        store      = ConversationStore()
+        session_id = store.create_session(SYSTEM_PROMPT)
+    except Exception as e:
+        sys.exit(f"Error: Could not initialize conversation store: {e}")
+
+    history = []
+    totals  = {"input": 0, "output": 0, "cache_read": 0, "cache_creation": 0}
 
     print("Startup Advisor ready. Type /help for commands.\n")
 
@@ -164,7 +195,7 @@ def main():
 
         history.append({"role": "user", "content": user_input})
 
-        print("Assistant: ", end="", flush=True)
+        # "Assistant: " label is now printed inside call_with_retry so it's reprinted on retry
         try:
             full_text, usage = call_with_retry(history)
         except Exception as e:
@@ -186,8 +217,15 @@ def main():
 
         print_usage(usage)
 
-        store.add_message(session_id, "user",      user_input, inp, 0)
-        store.add_message(session_id, "assistant", full_text,  0,   out)
+        # Critical: wrap store writes so a DB error doesn't kill the running session.
+        # Token attribution: inp covers the entire history sent to the API, not just the
+        # user message, so it belongs on the assistant turn. Cache tokens are attributed
+        # the same way (they are part of the API call cost, not the user's message).
+        try:
+            store.add_message(session_id, "user",      user_input, 0,   0)
+            store.add_message(session_id, "assistant", full_text,  inp, out)
+        except Exception as e:
+            print(f"[Warning: Could not save turn to conversation store: {e}]")
 
 
 if __name__ == "__main__":
