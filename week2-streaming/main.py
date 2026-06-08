@@ -4,7 +4,8 @@ import asyncio
 import anthropic
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import RedirectResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 MODEL = "claude-sonnet-4-5"
@@ -96,9 +97,17 @@ async def call_with_retry(messages: list[dict], system_block: list[dict], max_re
     yield f"data: [ERROR] API call failed after {max_retries} retries: {last_exc}\n\n"
 
 
+@app.get("/")
+async def root():
+    return RedirectResponse(url="/static/index.html")
+
+
 @app.get("/health")
 async def health():
     return {"status": "ok", "model": MODEL}
+
+
+app.mount("/static", StaticFiles(directory="static", html=True), name="static")
 
 
 @app.post("/chat")

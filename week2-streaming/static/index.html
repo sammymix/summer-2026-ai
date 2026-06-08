@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Claude Chat</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #fff;
+      color: #1a1a1a;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Status bar ── */
+    #status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px;
+      background: #f8f8f8;
+      border-bottom: 1px solid #e5e5e5;
+      font-size: 12px;
+      color: #666;
+      flex-shrink: 0;
+    }
+    #status-model { font-weight: 600; color: #333; }
+    #clear-btn {
+      background: none;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      padding: 3px 10px;
+      font-size: 12px;
+      color: #666;
+      cursor: pointer;
+    }
+    #clear-btn:hover { background: #efefef; }
+
+    /* ── Chat area ── */
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* ── Messages ── */
+    .msg {
+      max-width: 75%;
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.user      { align-self: flex-end;   background: #0066cc; color: #fff;    border-bottom-right-radius: 4px; }
+    .msg.assistant { align-self: flex-start; background: #f0f0f0; color: #1a1a1a; border-bottom-left-radius: 4px; }
+    .msg.thinking  { align-self: flex-start; background: #f0f0f0; color: #999;    border-bottom-left-radius: 4px; font-style: italic; }
+    .msg.error     { align-self: flex-start; background: #fee2e2; color: #dc2626; border-bottom-left-radius: 4px; }
+
+    /* ── Input area ── */
+    #input-area {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      padding: 12px 16px;
+      border-top: 1px solid #e5e5e5;
+      background: #fff;
+      flex-shrink: 0;
+    }
+    #user-input {
+      flex: 1;
+      resize: none;
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-family: inherit;
+      line-height: 1.5;
+      overflow-y: auto;
+      outline: none;
+      max-height: calc(5 * 1.5em + 20px);
+    }
+    #user-input:focus { border-color: #0066cc; }
+    #user-input:disabled { background: #f8f8f8; }
+
+    #send-btn {
+      flex-shrink: 0;
+      background: #0066cc;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    #send-btn:hover:not(:disabled) { background: #0052a3; }
+    #send-btn:disabled { background: #bbb; cursor: not-allowed; }
+
+    /* ── Thinking animation ── */
+    @keyframes thinking-pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.35; }
+    }
+    .msg.thinking { animation: thinking-pulse 1.2s ease-in-out infinite; }
+
+    @media (max-width: 600px) {
+      .msg { max-width: 88%; }
+      #input-area { padding: 10px 12px; }
+      /* Stack stats on its own row so it never overflows */
+      #status-bar  { flex-wrap: wrap; row-gap: 2px; }
+      #status-stats { flex-basis: 100%; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="status-bar">
+  <span id="status-model">claude-sonnet-4-5</span>
+  <span id="status-stats">Tokens: — | Cost: —</span>
+  <button id="clear-btn">Clear</button>
+</div>
+
+<div id="chat"></div>
+
+<div id="input-area">
+  <textarea id="user-input" rows="1" placeholder="Message Claude… (Ctrl+Enter to send)"></textarea>
+  <button id="send-btn">Send</button>
+</div>
+
+<script>
+  const chatEl   = document.getElementById('chat');
+  const inputEl  = document.getElementById('user-input');
+  const sendBtn  = document.getElementById('send-btn');
+  const clearBtn = document.getElementById('clear-btn');
+  const statsEl  = document.getElementById('status-stats');
+
+  let history          = [];   // [{role, content}, ...]
+  let totalInputTokens  = 0;
+  let totalOutputTokens = 0;
+  let streaming         = false;
+
+  // ── Auto-grow textarea (max 5 lines) ──────────────────────────────────────
+  inputEl.addEventListener('input', () => {
+    inputEl.style.height = 'auto';
+    const maxH = parseFloat(getComputedStyle(inputEl).lineHeight) * 5 + 20;
+    inputEl.style.height = Math.min(inputEl.scrollHeight, maxH) + 'px';
+  });
+
+  inputEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+
+  sendBtn.addEventListener('click', sendMessage);
+  clearBtn.addEventListener('click', () => {
+    if (streaming) return;
+    history = [];
+    totalInputTokens = totalOutputTokens = 0;
+    statsEl.textContent = 'Tokens: — | Cost: —';
+    chatEl.innerHTML = '';
+  });
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  function setStreaming(on) {
+    streaming = on;
+    sendBtn.disabled = on;
+    inputEl.disabled = on;
+  }
+
+  // Only auto-scroll during streaming if the user is already near the bottom,
+  // so reading history isn't interrupted. Always pass force=true when adding
+  // a new bubble (new messages should always be visible).
+  function scrollBottom(force = false) {
+    const nearBottom = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 80;
+    if (force || nearBottom) chatEl.scrollTop = chatEl.scrollHeight;
+  }
+
+  function addMsg(role, text) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + role;
+    div.textContent = text;
+    chatEl.appendChild(div);
+    scrollBottom(true);   // always show newly added bubbles
+    return div;
+  }
+
+  function updateStats(inp, out) {
+    totalInputTokens  += inp;
+    totalOutputTokens += out;
+    const total = totalInputTokens + totalOutputTokens;
+    const cost  = (totalInputTokens * 0.000003 + totalOutputTokens * 0.000015).toFixed(4);
+    statsEl.textContent = `Tokens: ${total} | Cost: $${cost}`;
+  }
+
+  // ── Send ──────────────────────────────────────────────────────────────────
+  async function sendMessage() {
+    if (streaming) return;
+    const message = inputEl.value.trim();
+    if (!message) return;
+
+    inputEl.value = '';
+    inputEl.style.height = 'auto';
+    setStreaming(true);
+
+    addMsg('user', message);
+    const thinkingEl = addMsg('thinking', 'thinking\u2026');
+
+    let assistantEl   = null;
+    let assistantText = '';
+    let firstToken    = true;
+    let finished      = false;   // guard against double-cleanup
+
+    function cleanup(error) {
+      if (finished) return;
+      finished = true;
+      thinkingEl.remove();
+      if (error) {
+        if (assistantEl) assistantEl.remove();
+        addMsg('error', error);
+      }
+      setStreaming(false);
+      inputEl.focus();
+    }
+
+    try {
+      const res = await fetch('/chat', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ message, history }),
+      });
+
+      if (!res.ok) {
+        cleanup(`Server error ${res.status}. Please try again.`);
+        return;
+      }
+
+      const reader  = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let done   = false;
+
+      while (!done) {
+        const { value, done: streamDone } = await reader.read();
+        done = streamDone;
+        if (value) buffer += decoder.decode(value, { stream: true });
+
+        // Split on SSE event boundary
+        const events = buffer.split('\n\n');
+        buffer = events.pop();          // keep incomplete trailing chunk
+
+        for (const event of events) {
+          if (!event.startsWith('data: ')) continue;
+          const data = event.slice(6);  // strip "data: "
+
+          if (data === '[DONE]') {
+            history.push({ role: 'user',      content: message });
+            history.push({ role: 'assistant', content: assistantText });
+            cleanup(null);
+            done = true;
+            break;
+
+          } else if (data.startsWith('[ERROR]')) {
+            const msg = data.slice(7).trim() || 'An error occurred.';
+            cleanup(msg);
+            done = true;
+            break;
+
+          } else if (data.startsWith('[USAGE]')) {
+            const [inp, out] = data.slice(7).trim().split(',').map(Number);
+            updateStats(inp, out);
+
+          } else {
+            // Regular token
+            if (firstToken) {
+              thinkingEl.remove();
+              assistantEl = addMsg('assistant', '');
+              firstToken  = false;
+            }
+            assistantText += data;
+            assistantEl.textContent = assistantText;
+            scrollBottom();   // smart: only scrolls if already near bottom
+          }
+        }
+      }
+
+      // Stream ended without [DONE] (connection dropped)
+      if (!finished) {
+        cleanup('Connection lost. Please try again.');
+      }
+
+    } catch (err) {
+      cleanup('Connection lost. Please try again.');
+    }
+  }
+</script>
+
+</body>
+</html>

@@ -8,6 +8,9 @@
 
 ## File structure
 - `api_call/` — Week 1 chatbot experiments (api_call.py, api_call1.py, api_call2.py)
+- `week2-streaming/` — Week 2 FastAPI streaming backend
+  - `main.py` — Async FastAPI server with SSE streaming via `anthropic.AsyncAnthropic`; uses prompt caching on the system block; CORS configured for localhost:3000 and localhost:8000
+  - `static/` — Frontend assets served by the backend
 - `modules/` — Reusable modules shared across weekly projects
   - `conversation_store.py` — SQLite-backed session/message logger with cost estimation
 - `scripts/` — Standalone runnable demos
@@ -43,9 +46,25 @@
 - Test methods inside a class must have `self` as the first parameter — omitting it causes
   pytest to pass the instance as a positional argument and raise TypeError
 
+- week2 streaming uses `anthropic.AsyncAnthropic` (not the sync client) — all API calls must
+  be `await`ed or used with `async with`/`async for`
+
+- SSE token format in week2: `f"data: {token}\n\n"` — each SSE event needs the double newline;
+  special sentinels are `[DONE]` and `[ERROR] ...` and `[USAGE] inp,out`
+
+- Prompt caching in week2: system prompt is passed as a list of content blocks with
+  `"cache_control": {"type": "ephemeral"}` — not a plain string
+
+- `call_with_retry` in week2 is an async generator (`yield`-based), not a regular async function —
+  it cannot be called with `await`; wrap it in `StreamingResponse(...)`
+
+- Mid-stream retry is not meaningful once tokens have been sent — week2 only retries before
+  the stream starts; errors after streaming begins are surfaced as `[ERROR]` events
+
 ## Commands
 - Run chatbot: `python api_call/api_call.py`
 - Run experiments: `python api_call/api_call2.py`
+- Run week2 server: `uvicorn week2-streaming.main:app --reload --port 8000`
 - Install dependencies: `pip install -r requirements.txt`
 - Update after installing new package: `pip freeze > requirements.txt`
 - Run tests: `pytest tests/ -v`
