@@ -226,7 +226,7 @@
     function cleanup(error) {
       if (finished) return;
       finished = true;
-      thinkingEl.remove();
+      if (thinkingEl.parentNode) thinkingEl.remove();
       if (error) {
         if (assistantEl) assistantEl.remove();
         addMsg('error', error);
@@ -235,11 +235,15 @@
       inputEl.focus();
     }
 
+    const controller = new AbortController();
+    const timeoutId  = setTimeout(() => controller.abort(), 30_000);
+
     try {
       const res = await fetch('/chat', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ message, history }),
+        body:    JSON.stringify({ message, history: history.slice(-40) }),
+        signal:  controller.signal,
       });
 
       if (!res.ok) {
@@ -261,6 +265,12 @@
         const events = buffer.split('\n\n');
         buffer = events.pop();          // keep incomplete trailing chunk
 
+        // Ensure [DONE] is always processed last so [USAGE] isn't dropped
+        events.sort((a, b) => {
+          const score = s => (s.includes('data: [DONE]') ? 1 : 0);
+          return score(a) - score(b);
+        });
+
         for (const event of events) {
           if (!event.startsWith('data: ')) continue;
           const data = event.slice(6);  // strip "data: "
@@ -280,12 +290,16 @@
 
           } else if (data.startsWith('[USAGE]')) {
             const [inp, out] = data.slice(7).trim().split(',').map(Number);
-            updateStats(inp, out);
+            if (Number.isFinite(inp) && Number.isFinite(out)) {
+              updateStats(inp, out);
+            } else {
+              console.warn('[USAGE] malformed event:', data);
+            }
 
           } else {
             // Regular token
             if (firstToken) {
-              thinkingEl.remove();
+              if (thinkingEl.parentNode) thinkingEl.remove();
               assistantEl = addMsg('assistant', '');
               firstToken  = false;
             }
@@ -296,13 +310,21 @@
         }
       }
 
+      buffer += decoder.decode();   // flush any bytes held in the TextDecoder
+
       // Stream ended without [DONE] (connection dropped)
       if (!finished) {
         cleanup('Connection lost. Please try again.');
       }
 
     } catch (err) {
-      cleanup('Connection lost. Please try again.');
+      if (err.name === 'AbortError') {
+        cleanup('Request timed out. Please try again.');
+      } else {
+        cleanup('Connection lost. Please try again.');
+      }
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 </script>

@@ -9,7 +9,7 @@
 ## File structure
 - `api_call/` — Week 1 chatbot experiments (api_call.py, api_call1.py, api_call2.py)
 - `week2-streaming/` — Week 2 FastAPI streaming backend
-  - `main.py` — Async FastAPI server with SSE streaming via `anthropic.AsyncAnthropic`; uses prompt caching on the system block; CORS configured for localhost:3000 and localhost:8000
+  - `main.py` — FastAPI server with SSE streaming via `APIClient` from modules/api_client.py; uses prompt caching on the system block; CORS configured for localhost:3000 and localhost:8000
   - `static/` — Frontend assets served by the backend
 - `modules/` — Reusable modules shared across weekly projects
   - `conversation_store.py` — SQLite-backed session/message logger with cost estimation
@@ -18,7 +18,8 @@
 - `tests/` — pytest test suite
   - `test_conversation_store.py` — 25 tests for ConversationStore (uses :memory: DB)
 
-## Known mistakes (add after every session)
+## Known mistakes
+
 - api_call1.py intentionally imports load_dotenv without calling it — do not add load_dotenv()
 - total_tokens does not exist on the Usage object — calculate manually: input + output
 - 529 is not a named exception in the SDK — catch it via APIStatusError + status_code check
@@ -46,20 +47,31 @@
 - Test methods inside a class must have `self` as the first parameter — omitting it causes
   pytest to pass the instance as a positional argument and raise TypeError
 
-- week2 streaming uses `anthropic.AsyncAnthropic` (not the sync client) — all API calls must
-  be `await`ed or used with `async with`/`async for`
-
 - SSE token format in week2: `f"data: {token}\n\n"` — each SSE event needs the double newline;
   special sentinels are `[DONE]` and `[ERROR] ...` and `[USAGE] inp,out`
 
 - Prompt caching in week2: system prompt is passed as a list of content blocks with
   `"cache_control": {"type": "ephemeral"}` — not a plain string
 
-- `call_with_retry` in week2 is an async generator (`yield`-based), not a regular async function —
-  it cannot be called with `await`; wrap it in `StreamingResponse(...)`
-
 - Mid-stream retry is not meaningful once tokens have been sent — week2 only retries before
   the stream starts; errors after streaming begins are surfaced as `[ERROR]` events
+
+- Anthropic URL image source fails on URLs with bot protection
+  (Wikipedia, some CDNs) — use base64 encoding instead for reliability
+- When using URL image source, the URL must be directly accessible
+  by Anthropic's servers with no auth, redirects, or bot detection
+
+- Never retry 400, 401, 403, 404 errors — retrying wastes money and time
+- Always check Retry-After header before using exponential backoff
+- Jitter must be added to backoff wait times — prevents thundering herd
+- APIClient should wrap all SDK exceptions — never expose raw SDK errors to callers
+- stream() must yield a final dict with type="usage" so callers can track cost
+- Use logging module not print() for retry warnings — print() pollutes stdout in production
+
+- APIClient uses the sync anthropic.Anthropic client (not AsyncAnthropic) — its stream() is a
+  regular Generator, not an async generator; Starlette's StreamingResponse runs sync generators
+  in a thread pool via iterate_in_threadpool, so passing a sync generator to StreamingResponse
+  is correct and won't block the event loop — do not write an async wrapper around it
 
 ## Commands
 - Run chatbot: `python api_call/api_call.py`

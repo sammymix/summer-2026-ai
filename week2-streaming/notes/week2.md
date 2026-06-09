@@ -16,3 +16,25 @@ My observation is that .create wait after it finish to process all the tokens th
 
 ### Questions for tomorrow
 [anything that confused you today]
+
+## Week 2, Day 3
+
+### Multimodal — how it applies to my capstone
+- PDF upload: user uploads PDF → base64 encode → send as document block
+- The content array replaces the plain string in messages
+- Image tokens are expensive — need to warn users about large files
+
+### Token counting — how it applies to my capstone
+- Count tokens BEFORE processing a PDF upload
+- If PDF is too large → reject with clear error message
+- Show estimated cost to user before they submit
+
+### Batches API — when I'd use it
+- Bulk processing: user uploads 50 PDFs → process overnight at 50% cost
+- Running evals: testing 100 prompt variations without paying full price
+- NOT for real-time user interactions — those need streaming
+
+### Decision: real-time vs batch
+Real-time (streaming): user is waiting, needs response now
+Batch: background job, user doesn't need answer immediately
+→ My capstone uses real-time for Q&A, batch would be for bulk ingestion
