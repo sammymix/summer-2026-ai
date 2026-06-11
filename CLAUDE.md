@@ -73,10 +73,18 @@
   in a thread pool via iterate_in_threadpool, so passing a sync generator to StreamingResponse
   is correct and won't block the event loop — do not write an async wrapper around it
 
+- Eval scoring must use Haiku not Sonnet — evals run many times, cost adds up
+- PromptRegistry must use file locking — concurrent writes corrupt JSON
+- compare_prompts winner is "a" or "b" not the version string
+- EvalCase expected_not traits must be specific — vague traits produce 
+  inconsistent Haiku scores
+- Always run evals before changing active prompt — never change live prompt without data
+
 ## Commands
 - Run chatbot: `python api_call/api_call.py`
 - Run experiments: `python api_call/api_call2.py`
 - Run week2 server: `uvicorn week2-streaming.main:app --reload --port 8000`
+- Run week2 server:  `uvicorn main:app --reload --port 8000`
 - Install dependencies: `pip install -r requirements.txt`
 - Update after installing new package: `pip freeze > requirements.txt`
 - Run tests: `pytest tests/ -v`
