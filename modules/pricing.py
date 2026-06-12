@@ -1,0 +1,13 @@
+"""Single source of truth for Anthropic token pricing."""
+
+# Claude Sonnet 4.5 pricing (per million tokens)
+INPUT_PER_MILLION = 3.00
+OUTPUT_PER_MILLION = 15.00
+CACHE_WRITE_PER_MILLION = 3.75
+CACHE_READ_PER_MILLION = 0.30
+
+# Per-token equivalents (derived — do not edit directly)
+INPUT_PER_TOKEN = INPUT_PER_MILLION / 1_000_000
+OUTPUT_PER_TOKEN = OUTPUT_PER_MILLION / 1_000_000
+CACHE_WRITE_PER_TOKEN = CACHE_WRITE_PER_MILLION / 1_000_000
+CACHE_READ_PER_TOKEN = CACHE_READ_PER_MILLION / 1_000_000

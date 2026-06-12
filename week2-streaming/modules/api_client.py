@@ -13,6 +13,7 @@ from collections.abc import Generator
 from typing import Any
 
 import anthropic
+from modules.pricing import INPUT_PER_MILLION, OUTPUT_PER_MILLION
 
 logger = logging.getLogger(__name__)
 

@@ -114,6 +114,34 @@
     }
     .msg.thinking { animation: thinking-pulse 1.2s ease-in-out infinite; }
 
+    /* ── Upload bar ── */
+    #upload-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-top: 1px solid #e5e5e5;
+      background: #fff;
+      flex-shrink: 0;
+    }
+    #upload-btn {
+      background: none;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 13px;
+      color: #444;
+      cursor: pointer;
+    }
+    #upload-btn:hover    { background: #f5f5f5; }
+    #upload-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Doc status (inside status bar) ── */
+    #doc-status  { display: none; align-items: center; gap: 6px; font-size: 12px; color: #444; }
+    #doc-tokens  { color: #888; }
+    #clear-doc-btn { font-size: 11px; color: #888; text-decoration: none; }
+    #clear-doc-btn:hover { color: #dc2626; }
+
     @media (max-width: 600px) {
       .msg { max-width: 88%; }
       #input-area { padding: 10px 12px; }
@@ -127,11 +155,21 @@
 
 <div id="status-bar">
   <span id="status-model">claude-sonnet-4-5</span>
+  <span id="doc-status">
+    📄 <span id="doc-name"></span>
+    <span id="doc-tokens"></span>
+    <a id="clear-doc-btn" href="#">✕ Clear document</a>
+  </span>
   <span id="status-stats">Tokens: — | Cost: —</span>
   <button id="clear-btn">Clear</button>
 </div>
 
 <div id="chat"></div>
+
+<div id="upload-bar">
+  <input type="file" id="upload-input" accept=".pdf" style="display:none">
+  <button id="upload-btn">Upload PDF</button>
+</div>
 
 <div id="input-area">
   <textarea id="user-input" rows="1" placeholder="Message Claude… (Ctrl+Enter to send)"></textarea>
@@ -139,16 +177,23 @@
 </div>
 
 <script>
-  const chatEl   = document.getElementById('chat');
-  const inputEl  = document.getElementById('user-input');
-  const sendBtn  = document.getElementById('send-btn');
-  const clearBtn = document.getElementById('clear-btn');
-  const statsEl  = document.getElementById('status-stats');
+  const chatEl      = document.getElementById('chat');
+  const inputEl     = document.getElementById('user-input');
+  const sendBtn     = document.getElementById('send-btn');
+  const clearBtn    = document.getElementById('clear-btn');
+  const statsEl     = document.getElementById('status-stats');
+  const uploadBtn   = document.getElementById('upload-btn');
+  const uploadInput = document.getElementById('upload-input');
+  const docStatus   = document.getElementById('doc-status');
+  const docNameEl   = document.getElementById('doc-name');
+  const docTokensEl = document.getElementById('doc-tokens');
+  const clearDocBtn = document.getElementById('clear-doc-btn');
 
-  let history          = [];   // [{role, content}, ...]
+  let history           = [];   // [{role, content}, ...]
   let totalInputTokens  = 0;
   let totalOutputTokens = 0;
   let streaming         = false;
+  let activeDocId       = null;  // document_id when a PDF is loaded
 
   // ── Auto-grow textarea (max 5 lines) ──────────────────────────────────────
   inputEl.addEventListener('input', () => {
@@ -163,6 +208,51 @@
       sendMessage();
     }
   });
+
+  // ── Upload / document ─────────────────────────────────────────────────────
+  uploadBtn.addEventListener('click', () => uploadInput.click());
+  uploadInput.addEventListener('change', handleUpload);
+  clearDocBtn.addEventListener('click', e => { e.preventDefault(); clearDocument(); });
+
+  async function handleUpload() {
+    const file = uploadInput.files[0];
+    if (!file) return;
+    uploadInput.value = '';   // reset so the same file can be re-uploaded
+
+    uploadBtn.disabled    = true;
+    uploadBtn.textContent = 'Uploading…';
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const res  = await fetch('/documents/upload', { method: 'POST', body: formData });
+      const data = await res.json();
+
+      if (!res.ok) {
+        addMsg('error', `Upload failed: ${data.detail || res.status}`);
+        return;
+      }
+
+      activeDocId           = data.document_id;
+      docNameEl.textContent  = data.filename;
+      docTokensEl.textContent = `(~${data.token_estimate.toLocaleString()} tokens)`;
+      docStatus.style.display = 'flex';
+
+    } catch {
+      addMsg('error', 'Upload failed. Please try again.');
+    } finally {
+      uploadBtn.disabled    = false;
+      uploadBtn.textContent = 'Upload PDF';
+    }
+  }
+
+  function clearDocument() {
+    activeDocId             = null;
+    docStatus.style.display = 'none';
+    docNameEl.textContent   = '';
+    docTokensEl.textContent = '';
+  }
 
   sendBtn.addEventListener('click', sendMessage);
   clearBtn.addEventListener('click', () => {
@@ -239,7 +329,8 @@
     const timeoutId  = setTimeout(() => controller.abort(), 30_000);
 
     try {
-      const res = await fetch('/chat', {
+      const url = activeDocId ? `/documents/${activeDocId}/chat` : '/chat';
+      const res = await fetch(url, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ message, history: history.slice(-40) }),

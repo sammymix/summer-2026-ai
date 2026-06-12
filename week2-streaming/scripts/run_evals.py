@@ -120,7 +120,7 @@ v1_key = registry.save_prompt("startup_advisor", PROMPT_V1, "Initial simple vers
 v2_key = registry.save_prompt("startup_advisor", PROMPT_V2, "Detailed with rules and examples")
 
 print(f"Saved {v1_key} and {v2_key}")
-print(f"\nRunning comparison eval ({len(EVAL_CASES)} cases, 2 runs each)...")
+print(f"\nRunning comparison eval ({len(EVAL_CASES)} cases, 3 runs each)...")
 print("This will take 1-2 minutes and cost ~$0.05\n")
 
 # Run the comparison

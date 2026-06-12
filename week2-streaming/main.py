@@ -1,19 +1,26 @@
-import logging
+import base64
+import os
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from modules.api_client import APIClient, APIError
+from modules.api_client import APIClient
+from modules.document_store import DocumentStore
 from modules.prompt_registry import PromptRegistry
-
-logger = logging.getLogger(__name__)
 
 MODEL = "claude-sonnet-4-5"
 PROMPT_NAME = "startup_advisor"
-FALLBACK_SYSTEM = "You are a helpful startup advisor. Be direct and concise."
+DEFAULT_SYSTEM = "You are a helpful assistant. Be direct and concise."
+
+_MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+_MAX_TOKEN_ESTIMATE = 50_000
+_DOC_SYSTEM = (
+    "You are a helpful assistant. Answer questions about the provided document "
+    "accurately and concisely. Base your answers only on the document content."
+)
 
 app = FastAPI()
 
@@ -25,26 +32,34 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+if not os.getenv("ANTHROPIC_API_KEY"):
+    raise RuntimeError("ANTHROPIC_API_KEY is not set.")
+
 api_client = APIClient(model=MODEL)
 registry = PromptRegistry()
-
-# Seed a default prompt if none exists for this name yet
-try:
-    registry.get_active(PROMPT_NAME)
-except KeyError:
-    version = registry.save_prompt(
-        PROMPT_NAME,
-        FALLBACK_SYSTEM,
-        notes="Auto-seeded default on first startup",
-    )
-    registry.set_active(PROMPT_NAME, version)
-    logger.info("Seeded initial prompt for '%s' as %s", PROMPT_NAME, version)
+document_store = DocumentStore()
 
 
 class ChatRequest(BaseModel):
     message: str
     history: list[dict] = []
     system: str | None = None
+
+
+class DocChatRequest(BaseModel):
+    message: str
+    history: list[dict] = []
+
+
+def _sse_generator(system: str, messages: list[dict]):
+    for event in api_client.stream(system=system, messages=messages):
+        if isinstance(event, dict):
+            inp = event.get("input_tokens", 0)
+            out = event.get("output_tokens", 0)
+            yield f"data: [USAGE] {inp},{out}\n\n"
+        else:
+            yield f"data: {event}\n\n"
+    yield "data: [DONE]\n\n"
 
 
 @app.get("/")
@@ -57,51 +72,19 @@ async def health():
     return {"status": "ok", "model": MODEL}
 
 
-app.mount("/static", StaticFiles(directory="static", html=True), name="static")
-
-
-@app.post("/chat")
-async def chat(req: ChatRequest):
-    if req.system:
-        system_text = req.system
-    else:
-        active = registry.get_active(PROMPT_NAME)
-        system_text = active["system"]
-
-    messages = list(req.history) + [{"role": "user", "content": req.message}]
-
-    def sse_stream():
-        try:
-            for item in api_client.stream(system_text, messages):
-                if isinstance(item, dict):
-                    yield f"data: [USAGE] {item['input_tokens']},{item['output_tokens']}\n\n"
-                    yield "data: [DONE]\n\n"
-                else:
-                    yield f"data: {item}\n\n"
-        except APIError as e:
-            yield f"data: [ERROR] {e.message}\n\n"
-
-    return StreamingResponse(
-        sse_stream(),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-    )
-
-
 @app.get("/prompt/active")
 async def get_active_prompt():
-    """Return the currently active prompt version for debugging."""
-    active = registry.get_active(PROMPT_NAME)
+    prompt = registry.get_active(PROMPT_NAME)
     return {
-        "version": active["version"],
-        "name": active["name"],
-        "created_at": active["created_at"],
+        "name": prompt["name"],
+        "version": prompt["version"],
+        "notes": prompt.get("notes", ""),
+        "created_at": prompt["created_at"],
     }
 
 
 @app.post("/prompt/rollback")
 async def rollback_prompt():
-    """Roll the active prompt back one version. Emergency rollback button."""
     try:
         previous = registry.rollback(PROMPT_NAME)
     except ValueError as e:
@@ -111,3 +94,97 @@ async def rollback_prompt():
         "name": previous["name"],
         "created_at": previous["created_at"],
     }
+
+
+@app.post("/documents/upload", status_code=201)
+async def upload_document(file: UploadFile = File(...)):
+    file_bytes = await file.read()
+
+    if len(file_bytes) > _MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"File too large. Maximum size is {_MAX_UPLOAD_BYTES // (1024 * 1024)} MB.",
+        )
+
+    token_estimate = int((len(file_bytes) / 1000) * 1.5)
+    if token_estimate > _MAX_TOKEN_ESTIMATE:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Document too long (~{token_estimate} tokens). Maximum is {_MAX_TOKEN_ESTIMATE} tokens (~50 pages).",
+        )
+
+    try:
+        doc_id = document_store.save_document(file.filename or "upload.pdf", file_bytes)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    doc = document_store.get_document(doc_id)
+    return {
+        "document_id": doc["id"],
+        "filename": doc["filename"],
+        "token_estimate": doc["token_estimate"],
+    }
+
+
+@app.get("/documents")
+async def list_documents():
+    return {"documents": document_store.list_documents()}
+
+
+@app.delete("/documents/{document_id}", status_code=204)
+async def delete_document(document_id: int):
+    try:
+        document_store.delete_document(document_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail=f"Document {document_id} not found.")
+    return Response(status_code=204)
+
+
+@app.post("/documents/{document_id}/chat")
+async def document_chat(document_id: int, req: DocChatRequest):
+    try:
+        doc = document_store.get_document(document_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail=f"Document {document_id} not found.")
+
+    pdf_bytes = open(doc["file_path"], "rb").read()
+    b64_data = base64.standard_b64encode(pdf_bytes).decode("utf-8")
+
+    user_content = [
+        {
+            "type": "document",
+            "source": {
+                "type": "base64",
+                "media_type": "application/pdf",
+                "data": b64_data,
+            },
+        },
+        {"type": "text", "text": req.message},
+    ]
+    messages = list(req.history) + [{"role": "user", "content": user_content}]
+
+    return StreamingResponse(
+        _sse_generator(_DOC_SYSTEM, messages),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+app.mount("/static", StaticFiles(directory="static", html=True), name="static")
+
+
+@app.post("/chat")
+async def chat(req: ChatRequest):
+    if req.system is not None:
+        system_text = req.system
+    else:
+        prompt = registry.get_active(PROMPT_NAME)
+        system_text = prompt["system"]
+
+    messages = list(req.history) + [{"role": "user", "content": req.message}]
+
+    return StreamingResponse(
+        _sse_generator(system_text, messages),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

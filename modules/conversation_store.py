@@ -7,12 +7,12 @@ Database file: data/conversations.db (created automatically).
 
 import sqlite3
 from pathlib import Path
-
+from modules.pricing import INPUT_PER_TOKEN, OUTPUT_PER_TOKEN
 DB_PATH = Path(__file__).parent.parent / "data" / "conversations.db"
 
 # Pricing constants (USD per token)
-_INPUT_COST_PER_TOKEN = 0.000003
-_OUTPUT_COST_PER_TOKEN = 0.000015
+_INPUT_COST_PER_TOKEN = INPUT_PER_TOKEN
+_OUTPUT_COST_PER_TOKEN = OUTPUT_PER_TOKEN
 
 
 def _get_connection(db_path = DB_PATH) -> sqlite3.Connection:
