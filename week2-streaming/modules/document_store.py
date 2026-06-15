@@ -17,6 +17,7 @@ UPLOAD_DIR = Path(__file__).parent.parent / "data" / "uploads"
 _PDF_MAGIC = b"%PDF"
 _TOKEN_BYTES_DIVISOR = 1000
 _TOKEN_BYTES_FACTOR = 1.5
+_TOKENS_PER_PAGE = 500  # rough heuristic: ~500 tokens per PDF page
 
 
 def _get_connection(db_path=DB_PATH) -> sqlite3.Connection:
@@ -32,12 +33,13 @@ def _init_db(conn: sqlite3.Connection) -> None:
     """Create tables if they do not exist."""
     conn.executescript("""
         CREATE TABLE IF NOT EXISTS documents (
-            id             INTEGER PRIMARY KEY AUTOINCREMENT,
-            filename       TEXT    NOT NULL,
-            file_path      TEXT    NOT NULL DEFAULT '',
-            file_size      INTEGER NOT NULL,
-            token_estimate INTEGER NOT NULL,
-            uploaded_at    TEXT    NOT NULL DEFAULT (datetime('now'))
+            id               INTEGER PRIMARY KEY AUTOINCREMENT,
+            filename         TEXT    NOT NULL,
+            file_path        TEXT    NOT NULL DEFAULT '',
+            file_size        INTEGER NOT NULL,
+            token_estimate   INTEGER NOT NULL,
+            pages_estimated  INTEGER NOT NULL DEFAULT 0,
+            uploaded_at      TEXT    NOT NULL DEFAULT (datetime('now'))
         );
     """)
     conn.commit()
@@ -84,6 +86,11 @@ class DocumentStore:
         """Estimate token count from file size using a rough heuristic."""
         return int((file_size_bytes / _TOKEN_BYTES_DIVISOR) * _TOKEN_BYTES_FACTOR)
 
+    @staticmethod
+    def _estimate_pages(token_estimate: int) -> int:
+        """Estimate page count from token estimate using a rough heuristic."""
+        return max(1, round(token_estimate / _TOKENS_PER_PAGE))
+
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
@@ -114,15 +121,16 @@ class DocumentStore:
 
         file_size = len(file_bytes)
         token_estimate = self._estimate_tokens(file_size)
+        pages_estimated = self._estimate_pages(token_estimate)
 
         # Step 1: insert metadata to get the auto-assigned id.
         with self._conn() as conn:
             cur = conn.execute(
                 """
-                INSERT INTO documents (filename, file_path, file_size, token_estimate)
-                VALUES (?, '', ?, ?)
+                INSERT INTO documents (filename, file_path, file_size, token_estimate, pages_estimated)
+                VALUES (?, '', ?, ?, ?)
                 """,
-                (filename, file_size, token_estimate),
+                (filename, file_size, token_estimate, pages_estimated),
             )
             conn.commit()
             doc_id = cur.lastrowid
@@ -165,7 +173,7 @@ class DocumentStore:
         with self._conn() as conn:
             row = conn.execute(
                 """
-                SELECT id, filename, file_path, file_size, token_estimate, uploaded_at
+                SELECT id, filename, file_path, file_size, token_estimate, pages_estimated, uploaded_at
                 FROM documents
                 WHERE id = ?
                 """,
@@ -186,7 +194,7 @@ class DocumentStore:
         with self._conn() as conn:
             rows = conn.execute(
                 """
-                SELECT id, filename, file_size, token_estimate, uploaded_at
+                SELECT id, filename, file_size, token_estimate, pages_estimated, uploaded_at
                 FROM documents
                 ORDER BY id ASC
                 """

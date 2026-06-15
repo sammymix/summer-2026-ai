@@ -1,5 +1,11 @@
 import base64
 import os
+import sys
+from pathlib import Path
+
+# Add repo root so the top-level modules/ namespace package (conversation_store,
+# pricing) is importable alongside week2-streaming/modules/.
+sys.path.append(str(Path(__file__).parent.parent))
 
 from fastapi import FastAPI, File, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -7,7 +13,8 @@ from fastapi.responses import RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from modules.api_client import APIClient
+from modules.api_client import APIClient, APIError
+from modules.conversation_store import ConversationStore
 from modules.document_store import DocumentStore
 from modules.prompt_registry import PromptRegistry
 
@@ -38,27 +45,63 @@ if not os.getenv("ANTHROPIC_API_KEY"):
 api_client = APIClient(model=MODEL)
 registry = PromptRegistry()
 document_store = DocumentStore()
+conv_store = ConversationStore()
 
 
 class ChatRequest(BaseModel):
     message: str
     history: list[dict] = []
     system: str | None = None
+    session_id: int | None = None
 
 
 class DocChatRequest(BaseModel):
     message: str
     history: list[dict] = []
+    session_id: int | None = None
 
 
-def _sse_generator(system: str, messages: list[dict]):
-    for event in api_client.stream(system=system, messages=messages):
-        if isinstance(event, dict):
-            inp = event.get("input_tokens", 0)
-            out = event.get("output_tokens", 0)
-            yield f"data: [USAGE] {inp},{out}\n\n"
-        else:
-            yield f"data: {event}\n\n"
+def _sse_generator(
+    system: str,
+    messages: list[dict],
+    *,
+    session_id: int | None = None,
+    persist_conv: ConversationStore | None = None,
+    user_message_text: str | None = None,
+):
+    if persist_conv is not None:
+        if session_id is None:
+            session_id = persist_conv.create_session(system)
+            yield f"data: [SESSION] {session_id}\n\n"
+        if user_message_text is not None:
+            persist_conv.add_message(session_id, "user", user_message_text, 0, 0)
+
+    assistant_chunks: list[str] = []
+    usage_event: dict | None = None
+
+    try:
+        for event in api_client.stream(system=system, messages=messages):
+            if isinstance(event, dict):
+                inp = event.get("input_tokens", 0)
+                out = event.get("output_tokens", 0)
+                usage_event = event
+                yield f"data: [USAGE] {inp},{out}\n\n"
+            else:
+                assistant_chunks.append(event)
+                yield f"data: {event}\n\n"
+    except APIError as exc:
+        yield f"data: [ERROR] {exc.message}\n\n"
+        return
+
+    if persist_conv is not None and session_id is not None and usage_event is not None:
+        persist_conv.add_message(
+            session_id,
+            "assistant",
+            "".join(assistant_chunks),
+            usage_event.get("input_tokens", 0),
+            usage_event.get("output_tokens", 0),
+        )
+
     yield "data: [DONE]\n\n"
 
 
@@ -122,6 +165,7 @@ async def upload_document(file: UploadFile = File(...)):
     return {
         "document_id": doc["id"],
         "filename": doc["filename"],
+        "pages_estimated": doc["pages_estimated"],
         "token_estimate": doc["token_estimate"],
     }
 
@@ -147,7 +191,8 @@ async def document_chat(document_id: int, req: DocChatRequest):
     except ValueError:
         raise HTTPException(status_code=404, detail=f"Document {document_id} not found.")
 
-    pdf_bytes = open(doc["file_path"], "rb").read()
+    with open(doc["file_path"], "rb") as f:
+        pdf_bytes = f.read()
     b64_data = base64.standard_b64encode(pdf_bytes).decode("utf-8")
 
     user_content = [
@@ -164,13 +209,18 @@ async def document_chat(document_id: int, req: DocChatRequest):
     messages = list(req.history) + [{"role": "user", "content": user_content}]
 
     return StreamingResponse(
-        _sse_generator(_DOC_SYSTEM, messages),
+        _sse_generator(
+            _DOC_SYSTEM, messages,
+            session_id=req.session_id,
+            persist_conv=conv_store,
+            user_message_text=req.message,
+        ),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
 
-app.mount("/static", StaticFiles(directory="static", html=True), name="static")
+app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static"), html=True), name="static")
 
 
 @app.post("/chat")
@@ -184,7 +234,12 @@ async def chat(req: ChatRequest):
     messages = list(req.history) + [{"role": "user", "content": req.message}]
 
     return StreamingResponse(
-        _sse_generator(system_text, messages),
+        _sse_generator(
+            system_text, messages,
+            session_id=req.session_id,
+            persist_conv=conv_store,
+            user_message_text=req.message,
+        ),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

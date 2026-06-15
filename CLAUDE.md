@@ -61,6 +61,10 @@ docs/                            ← Reference docs linked from CLAUDE.md
 - APIClient must wrap all SDK exceptions — never expose raw SDK errors to callers
 - `stream()` must yield a final dict with `type="usage"` so callers can track cost
 - Use `logging` module, not `print()`, for retry warnings — `print()` pollutes stdout in production
+- - SQLite schema changes require either deleting the database (dev) 
+  or running ALTER TABLE migrations (production)
+- Never change column names or add columns without a migration plan
+- DocumentStore._migrate() should run on every startup to self-heal schema
 
 ### Streaming / SSE (week2)
 - SSE token format: `f"data: {token}\n\n"` — each event needs the double newline

@@ -131,7 +131,7 @@ def test_list_documents_fields(store):
     doc = store.list_documents()[0]
 
     # list_documents omits file_path intentionally
-    assert set(doc.keys()) == {"id", "filename", "file_size", "token_estimate", "uploaded_at"}
+    assert set(doc.keys()) == {"id", "filename", "file_size", "token_estimate", "pages_estimated", "uploaded_at"}
 
 
 # ---------------------------------------------------------------------------
