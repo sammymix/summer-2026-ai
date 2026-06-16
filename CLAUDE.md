@@ -65,7 +65,14 @@ docs/                            ← Reference docs linked from CLAUDE.md
   or running ALTER TABLE migrations (production)
 - Never change column names or add columns without a migration plan
 - DocumentStore._migrate() should run on every startup to self-heal schema
-
+- Multiple tool_use blocks in one response → ALL results go in 
+  ONE tool_result message, not separate messages
+- File path security: use Path.resolve() + is_relative_to(), 
+  never string matching on ".."
+- Sandboxed tool functions must return error STRINGS not raise — 
+  Claude needs to see errors as tool_results to reason about them
+- Server-side tools (web_search) bypass your tool execution loop 
+  entirely — don't write execution code for them
 ### Streaming / SSE (week2)
 - SSE token format: `f"data: {token}\n\n"` — each event needs the double newline
 - Special sentinels: `[DONE]`, `[ERROR] ...`, `[USAGE] inp,out`

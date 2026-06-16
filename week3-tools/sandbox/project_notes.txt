@@ -1,0 +1,9 @@
+Project: Summer 2026 AI Learning Plan
+Status: Week 3, Day 2 - Tool Use
+
+Team timezone: America/Chicago
+
+Notes:
+- Tool use loop working since Day 1
+- Building web search and file tools today
+- Need to handle parallel tool calls
