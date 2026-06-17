@@ -47,3 +47,36 @@ Why resolve() + is_relative_to() and not string checking on "../"?
 - July research assistant: needs web_search (server-side) + 
   file writing (client-side) for the report
 - What new tool would I need to build vs use Anthropic's built-in?
+
+## Day 3
+
+### Structured output via forced tool use
+- Old way (Week 2): generate text → hope it's JSON → `json.loads()` → sometimes crashes on malformed output or extra explanation text
+- New way: define a tool schema → `tool_choice={"type": "tool", "name": ...}` → `response.content[0].input` is already a Python dict, SDK-parsed, guaranteed to match the schema
+- When would I still want free text instead of forced tool use? When the output is narrative or doesn't have a predictable schema — e.g. "summarise this document" or "explain this error". Forced tool use is only worth it when you need a machine-readable dict with known keys.
+
+### Exact-match evals vs LLM-judge evals
+- Week 2 prompt evals: fuzzy scoring (0–1), need Haiku as a judge, expensive to run, results vary slightly each time
+- Today's tool evals: exact/partial dict match, no judge needed, deterministic pass/fail, free to run (one small API call per case)
+- Why is tool-calling eval cheaper AND more reliable? Because the question is binary — did Claude call tool X with arg Y? — not a judgment call. You're testing your tool descriptions, not Claude's prose quality. The answer is in `response.content[0].type` and `.input`, not in a subjective score.
+
+### The three failure modes
+1. **Wrong tool called** (`WRONG_TOOL`) → fix: sharpen descriptions so each tool has a unique, non-overlapping use case. Add "do NOT use for..." clauses.
+2. **Right tool, wrong args** (`WRONG_ARGS`) → fix: add concrete examples to `input_schema` descriptions. Be explicit about format (IANA timezone name, not "New York"; Python operator `**` not `^`).
+3. **Tool itself fails** → fix: tool functions must NEVER raise — always return error strings. The error becomes a `tool_result` that Claude can read and reason about.
+
+### Observing recovery
+In scenario 4 (`tool_failures_demo`), Claude called `read_file_safe` twice in a single conversation:
+- **API call #1**: requested `read_file_safe("sandbox/does_not_exist.txt")` → received error string
+- **API call #2**: on its own, requested `read_file_safe("sandbox/project_notes.txt")` → also failed (path issue — see below)
+- **API call #3**: explained both failures to the user
+
+The recovery pattern worked — two distinct tool calls, Claude adjusted its plan based on the first failure. The second call also failed, but for a different reason: Claude passed `"sandbox/project_notes.txt"` literally from the user's message, which the tool resolved as `SANDBOX_DIR/sandbox/project_notes.txt` (double-nested path). This is real signal: the tool description was ambiguous about what format filepath should take. Needed to say "pass only the filename, e.g. `project_notes.txt`, not a path that includes the sandbox prefix."
+
+### Ambiguous eval cases — what Claude actually did
+- `"What's 10 past 3 in 24-hour format?"` → answered from knowledge (no tool). Correct and sensible.
+- `"Is the stock market open right now in New York?"` → called `get_current_time(timezone="America/New_York")`. Reasonable — it checked the current EST hour, then reasoned about market hours from general knowledge. Neither a bug nor a requirement; just an interesting choice.
+
+### Connects to capstones
+- **Week 4 document Q&A**: anywhere I'm currently `json.loads()`-ing Claude's response to extract entities, metadata, or structured fields from documents, I can replace that with a forced tool call. Zero parse errors, schema guaranteed.
+- **July agentic capstone**: every tool needs the "never raise, always return error string" treatment. The system prompt instruction "do not retry the same tool more than once" is the minimum viable guard against infinite loops — every multi-tool agent needs this or something stricter (like the `max_rounds` pattern from Day 6).
