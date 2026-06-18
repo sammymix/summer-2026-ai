@@ -18,6 +18,20 @@ See @docs/conventions.md
 - New weekly projects go in their own subdirectory: week2-streaming/, week3-tools/, week4-capstone/, etc.
 - modules/ contains only importable classes — no if __name__ == "__main__" blocks
 
+## Project structure (addition)
+.claude/hooks/check_dangerous_patterns.py — blocks eval/exec/compile/
+  os.system in week3-tools/**/*.py before any write
+.claude/agents/tool-reviewer.md — read-only subagent reviewing 
+  tool definitions for description quality, schema alignment, 
+  error handling, security boundaries
+
+## Workflow for adding any new tool
+1. Write the tool definition + function
+2. PreToolUse hook runs automatically — blocks dangerous patterns
+3. Run tool-reviewer subagent on the file
+4. Fix flagged issues, re-run subagent until clean
+5. Add to tool_eval_suite.py if it changes Claude's tool-selection 
+   behavior in testable ways
 
 ## File structure
 
@@ -73,6 +87,12 @@ docs/                            ← Reference docs linked from CLAUDE.md
   Claude needs to see errors as tool_results to reason about them
 - Server-side tools (web_search) bypass your tool execution loop 
   entirely — don't write execution code for them
+- PreToolUse hooks receive JSON via stdin — must parse correctly 
+  or hook silently does nothing (fails open, not closed — DANGEROUS)
+- Hook regex must use word boundaries — "evaluate" must not 
+  match "eval" pattern
+- Subagent review is not a substitute for the hook — hook is 
+  certain/fast, subagent is judgment/slower — use both
 ### Streaming / SSE (week2)
 - SSE token format: `f"data: {token}\n\n"` — each event needs the double newline
 - Special sentinels: `[DONE]`, `[ERROR] ...`, `[USAGE] inp,out`
