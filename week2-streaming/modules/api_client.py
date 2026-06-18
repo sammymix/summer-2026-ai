@@ -170,6 +170,58 @@ class APIClient:
             "estimated_cost_usd": usage_dict["estimated_cost_usd"],
         }
 
+    def complete_with_tools(
+        self,
+        messages: list[dict],
+        tools: list[dict],
+        tool_choice: dict | None = None,
+        system: str | None = None,
+        max_tokens: int = 1024,
+    ) -> anthropic.types.Message:
+        """
+        Make a non-streaming API call with tool definitions and optional tool_choice.
+
+        Wraps the call in the same retry logic as complete(). Returns the full
+        Message object so callers can inspect stop_reason, content blocks, and usage.
+
+        Args:
+            messages: Conversation history in Anthropic message format.
+            tools: List of tool definition dicts.
+            tool_choice: Optional tool_choice dict, e.g. {"type": "tool", "name": "foo"}.
+            system: Optional system prompt text.
+            max_tokens: Maximum tokens to generate.
+
+        Returns:
+            The raw anthropic.types.Message response.
+
+        Raises:
+            APIError: On unrecoverable failure after all retries.
+        """
+        call_kwargs: dict = {
+            "model": self.model,
+            "max_tokens": max_tokens,
+            "tools": tools,
+            "messages": messages,
+        }
+        if system is not None:
+            call_kwargs["system"] = system
+        if tool_choice is not None:
+            call_kwargs["tool_choice"] = tool_choice
+
+        def _call() -> anthropic.types.Message:
+            return self._client.messages.create(**call_kwargs)
+
+        response: anthropic.types.Message = self._retry_with_backoff(_call)
+
+        usage_dict = self._build_usage_dict(response.usage)
+        logger.info(
+            "complete_with_tools() OK — input=%d output=%d cost=$%.6f",
+            usage_dict["input_tokens"],
+            usage_dict["output_tokens"],
+            usage_dict["estimated_cost_usd"],
+        )
+        return response
+
     def count_tokens(self, system: str, messages: list[dict]) -> int:
         """
         Return the token count for a request without making a real API call.

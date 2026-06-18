@@ -33,7 +33,7 @@ from modules.api_client import APIClient, APIError  # noqa: E402
 logging.basicConfig(level=logging.WARNING)
 
 # ── sandbox config ────────────────────────────────────────────────────────────
-SANDBOX_DIR = Path("week3-tools/sandbox").resolve()
+SANDBOX_DIR = (Path(__file__).parent / "sandbox").resolve()
 
 # ── system prompt ─────────────────────────────────────────────────────────────
 SYSTEM = """\
@@ -176,7 +176,11 @@ def _eval_node(node: ast.AST) -> int | float:
         op_fn = _BINOPS.get(type(node.op))
         if op_fn is None:
             raise ValueError(f"Disallowed operator: {type(node.op).__name__}")
-        return op_fn(_eval_node(node.left), _eval_node(node.right))
+        left = _eval_node(node.left)
+        right = _eval_node(node.right)
+        if isinstance(node.op, ast.Pow) and right > 1000:
+            raise ValueError(f"Exponent {right} exceeds the maximum allowed value of 1000.")
+        return op_fn(left, right)
     if isinstance(node, ast.UnaryOp):
         if not isinstance(node.op, ast.USub):
             raise ValueError(f"Disallowed unary operator: {type(node.op).__name__}")
@@ -261,7 +265,12 @@ def read_file(filepath: str) -> str:
             f"(limit is 10 240 bytes / 10 KB)."
         )
 
-    return resolved.read_text(encoding="utf-8")
+    try:
+        return resolved.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return f"Error: '{filepath}' is not a valid UTF-8 text file (may be binary)."
+    except OSError as exc:
+        return f"Error: could not read '{filepath}': {exc}"
 
 
 def word_count(text: str) -> str:
@@ -327,12 +336,10 @@ def run_conversation(
         api_call += 1
         print(f"  [API call #{api_call}]", flush=True)
 
-        response = client._client.messages.create(
-            model=client.model,
-            max_tokens=1024,
-            system=system,
-            tools=tools,
+        response = client.complete_with_tools(
             messages=history,
+            tools=tools,
+            system=system,
         )
 
         turn_in += response.usage.input_tokens

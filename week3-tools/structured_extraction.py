@@ -138,12 +138,10 @@ def extract_structured(text: str, tool_definition: dict, tool_name: str) -> dict
             violation.
         APIError: On unrecoverable API failure after retries.
     """
-    response = _client._client.messages.create(
-        model=_client.model,
-        max_tokens=1024,
+    response = _client.complete_with_tools(
+        messages=[{"role": "user", "content": text}],
         tools=[tool_definition],
         tool_choice={"type": "tool", "name": tool_name},
-        messages=[{"role": "user", "content": text}],
     )
 
     if response.stop_reason != "tool_use":
@@ -159,6 +157,11 @@ def extract_structured(text: str, tool_definition: dict, tool_name: str) -> dict
         f"total={u.input_tokens + u.output_tokens}"
     )
 
+    if not response.content or not hasattr(response.content[0], "input"):
+        raise RuntimeError(
+            f"Expected a tool_use content block from {tool_name!r} but got: "
+            f"{response.content!r}"
+        )
     return response.content[0].input
 
 

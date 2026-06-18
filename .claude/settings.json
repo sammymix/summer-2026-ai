@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python /Users/samueljeanlys/Documents/summer-AI/.claude/hooks/check_dangerous_patterns.py"
+          }
+        ]
+      }
+    ]
+  }
+}
