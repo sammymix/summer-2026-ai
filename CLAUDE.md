@@ -20,10 +20,39 @@ See @docs/conventions.md
 
 ## Project structure (addition)
 .claude/hooks/check_dangerous_patterns.py — blocks eval/exec/compile/
-  os.system in week3-tools/**/*.py before any write
+  os.system before any Write or Edit. Guarded paths (keep this list narrow
+  and explicit — don't add whole directories without documenting why):
+    - week3-tools/**/*.py  — sandboxed tool implementations
+    - modules/tool_assistant.py  — contains calculate(), which processes
+        user-supplied math expressions; same eval/exec attack surface as
+        week3-tools/. Listed explicitly rather than guarding all of modules/
+        because no other file in modules/ has this exposure.
 .claude/agents/tool-reviewer.md — read-only subagent reviewing 
   tool definitions for description quality, schema alignment, 
   error handling, security boundaries
+
+## Project structure (Week 3 addition)
+modules/tool_assistant.py — consolidated tool implementations (get_current_time,
+  calculate, read_file, word_count, get_file_size), tool schemas (TOOLS),
+  TOOL_FUNCTIONS dispatch map, run_conversation loop, and extract_structured.
+  _process_tool_use_blocks() is the pure-logic core — no API calls, testable
+  with SimpleNamespace fakes.
+
+week3-tools/ — per-day demo scripts (not importable):
+  tool_loop_demo.py, multi_tool_demo.py, file_tools_demo.py,
+  web_search_demo.py, tool_failures_demo.py, research_assistant.py,
+  structured_extraction.py, tool_eval_suite.py
+
+tests/test_tool_assistant.py — 54 tests covering:
+  - Pure tool function tests (no mocking)
+  - Adversarial calculate() tests (regression guard for AST injection attempts)
+  - Sandboxed file tests (path traversal, size limits)
+  - run_conversation loop tests (mocked API responses, no API cost)
+  - extract_structured tests (mocked)
+
+tests/test_process_tool_use_blocks.py — 24 focused tests for
+  _process_tool_use_blocks() alone: single block, multiple blocks,
+  unknown tool, text-only content, empty content
 
 ## Workflow for adding any new tool
 1. Write the tool definition + function
@@ -130,6 +159,16 @@ docs/                            ← Reference docs linked from CLAUDE.md
 
 ### SQLite / ConversationStore
 - `sqlite3 :memory:` opens a fresh blank DB on every `connect()` call — store a single persistent connection as an instance variable and reuse it; never call `_get_connection(":memory:")` on each method call
+
+### Tool use / tool_assistant.py (week3)
+- Eval/judgment tests (week3-tools/tool_eval_suite.py) are SEPARATE from unit
+  tests — they cost API calls and measure Claude's tool-selection behavior, not
+  code correctness. Run unit tests on every change; run the eval suite occasionally.
+- _process_tool_use_blocks() must handle: single block, multiple blocks,
+  unknown tool name, text-only content (no tool_use), empty content —
+  test all five explicitly
+- Timezone tests must account for daylight saving time — don't hardcode "CST"
+  if the test date could fall in CDT period; assert on "CST" or "CDT" together
 
 ### api_call1.py (week1)
 - Intentionally imports `load_dotenv` without calling it — do not add `load_dotenv()`
