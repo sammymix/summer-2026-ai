@@ -2,7 +2,7 @@
 
 ## What this is
 Python learning repo — Anthropic API, Claude Code, Agentic AI, AWS.
-13-week plan. Currently: Week 2, Month 1 (Anthropic API deep dive).
+13-week plan. Currently: Week 3 complete (tool use + async streaming loop); Week 4 upcoming.
 
 ## Stack
 See @docs/stack.md
@@ -38,10 +38,20 @@ modules/tool_assistant.py — consolidated tool implementations (get_current_tim
   _process_tool_use_blocks() is the pure-logic core — no API calls, testable
   with SimpleNamespace fakes.
 
+modules/streaming_tool_loop.py — async streaming tool-use loop for SSE.
+  stream_with_tools(client, messages, system_block, tools, tool_functions,
+  model, max_tokens, max_rounds) → AsyncGenerator[str, None].
+  Uses anthropic.AsyncAnthropic. Yields data: events (token, [TOOL_USE],
+  [TOOL_RESULT], [USAGE], [DONE], [ERROR]). Retry logic (RateLimitError,
+  529, APIConnectionError) only fires before the stream opens — mid-stream
+  errors surface as [ERROR] to avoid duplicate tokens. max_rounds=5 guards
+  against infinite tool-use loops.
+
 week3-tools/ — per-day demo scripts (not importable):
   tool_loop_demo.py, multi_tool_demo.py, file_tools_demo.py,
   web_search_demo.py, tool_failures_demo.py, research_assistant.py,
-  structured_extraction.py, tool_eval_suite.py
+  structured_extraction.py, tool_eval_suite.py,
+  streaming_tool_demo.py  ← Day 6: live demo of stream_with_tools
 
 tests/test_tool_assistant.py — 54 tests covering:
   - Pure tool function tests (no mocking)
@@ -53,6 +63,18 @@ tests/test_tool_assistant.py — 54 tests covering:
 tests/test_process_tool_use_blocks.py — 24 focused tests for
   _process_tool_use_blocks() alone: single block, multiple blocks,
   unknown tool, text-only content, empty content
+
+tests/test_streaming_tool_loop.py — 41 tests for stream_with_tools:
+  - SSE format (prefix, double-newline, sentinel strings)
+  - Direct answer (no tool calls), single tool round, multi-round
+  - max_rounds guard (error emitted, API not called beyond limit)
+  - Tool execution: unknown tool, tool exception, multiple blocks,
+    multiple results in one user message, text blocks skipped
+  - Usage accumulation across rounds (cumulative, emitted exactly once)
+  - Retry: RateLimitError/529/connection retry; 400/401 no-retry;
+    retries exhausted; mid-stream error → [ERROR] not retry; Retry-After header
+  - Tool result truncation: SSE ≤ 500 chars; full result sent to Claude
+  - Input messages list not mutated across rounds
 
 ## Workflow for adding any new tool
 1. Write the tool definition + function
@@ -71,6 +93,8 @@ api_call/                        ← Week 1 chatbot experiments
 modules/                         ← Top-level shared modules (used across all weeks)
   conversation_store.py          ← SQLite-backed session/message logger with cost estimation
   pricing.py                     ← Pricing constants (INPUT_PER_TOKEN, OUTPUT_PER_TOKEN, etc.)
+  tool_assistant.py              ← Tool implementations, schemas, TOOL_FUNCTIONS dispatch, run_conversation, extract_structured
+  streaming_tool_loop.py         ← Async SSE streaming tool-use loop (stream_with_tools)
 
 week2-streaming/                 ← Week 2 FastAPI streaming backend
   main.py                        ← FastAPI server; SSE streaming via APIClient; prompt caching on system block;
@@ -88,6 +112,9 @@ week2-streaming/                 ← Week 2 FastAPI streaming backend
 
 tests/                           ← pytest test suite (run from repo root)
   test_conversation_store.py     ← 25 tests for ConversationStore (uses :memory: DB)
+  test_tool_assistant.py         ← 54 tests: tool functions, run_conversation, extract_structured
+  test_process_tool_use_blocks.py← 24 tests: _process_tool_use_blocks() in isolation
+  test_streaming_tool_loop.py    ← 41 tests: stream_with_tools (MockClient, no API calls)
 
 docs/                            ← Reference docs linked from CLAUDE.md
 ```
@@ -104,7 +131,7 @@ docs/                            ← Reference docs linked from CLAUDE.md
 - APIClient must wrap all SDK exceptions — never expose raw SDK errors to callers
 - `stream()` must yield a final dict with `type="usage"` so callers can track cost
 - Use `logging` module, not `print()`, for retry warnings — `print()` pollutes stdout in production
-- - SQLite schema changes require either deleting the database (dev) 
+- SQLite schema changes require either deleting the database (dev) 
   or running ALTER TABLE migrations (production)
 - Never change column names or add columns without a migration plan
 - DocumentStore._migrate() should run on every startup to self-heal schema
@@ -170,6 +197,31 @@ docs/                            ← Reference docs linked from CLAUDE.md
 - Timezone tests must account for daylight saving time — don't hardcode "CST"
   if the test date could fall in CDT period; assert on "CST" or "CDT" together
 
+### Async streaming tool loop / streaming_tool_loop.py (week3 day6)
+- Use `anthropic.AsyncAnthropic`, not `anthropic.Anthropic` — stream_with_tools
+  is an async generator; passing a sync client will break at runtime
+- The `opened` flag pattern: set `opened = True` as the first line inside
+  `async with client.messages.stream() as stream:`. Exceptions before that line
+  (context manager failed to open) → retry is safe. Exceptions after → tokens
+  may already be sent, so retry would duplicate output; surface as [ERROR] instead
+- `@asynccontextmanager` propagates exceptions from the `with` body: if no
+  try/except surrounds the `yield`, exceptions thrown inside the block (e.g. from
+  `get_final_message()`) propagate normally to the outer `try/except` — do not
+  add a bare `except` unless you intend to suppress them
+- `[USAGE]` accumulates tokens across ALL rounds and is emitted ONCE at the end —
+  never use the last round's usage alone; tool-use rounds consume tokens too
+- max_rounds is not optional safety; without it Claude can loop indefinitely
+  if a tool's error string confuses it into retrying with slightly different args
+- Testing async generators without pytest-asyncio: wrap in `asyncio.run(_collect(gen))`
+  where `_collect` drains the generator into a list — simpler than pytest-asyncio
+  and consistent with the rest of the test suite
+- Patch `asyncio.sleep` (not `streaming_tool_loop.asyncio.sleep`) for retry tests —
+  the module references `asyncio.sleep` at call time, so patching the global works;
+  use `patch("asyncio.sleep", new=AsyncMock(return_value=None))`
+- In test payload helpers, use `.rstrip("\n")` not `.strip()` to strip SSE
+  trailing newlines — `.strip()` silently eats leading spaces from text tokens,
+  causing token-content assertions to fail on tokens like `" world"`
+
 ### api_call1.py (week1)
 - Intentionally imports `load_dotenv` without calling it — do not add `load_dotenv()`
 
@@ -188,6 +240,9 @@ python api_call/api_call2.py       # System prompt / temperature experiments
 cd week2-streaming
 uvicorn main:app --reload --port 8000   # Start server → http://localhost:8000
 python scripts/run_evals.py             # Run prompt comparison evals
+
+# Week 3 (run from repo root)
+python week3-tools/streaming_tool_demo.py   # Live async streaming tool-use demo
 
 # Tests (run from repo root)
 pytest tests/ -v

@@ -24,9 +24,9 @@ Public API:
 No if __name__ == "__main__" block — import-only module.
 
 SANDBOX_DIR note:
-    Resolved from CWD at import time. Run scripts from the repo root so
-    "week3-tools/sandbox" resolves correctly, consistent with the week3
-    scripts themselves.
+    Resolved relative to this file's location (__file__), not CWD.
+    Always points to <repo_root>/week3-tools/sandbox regardless of where
+    the importing process is run from.
 """
 
 import ast
@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 
 # ── Sandbox configuration ─────────────────────────────────────────────────────
 
-SANDBOX_DIR: Path = Path("week3-tools/sandbox").resolve()
+SANDBOX_DIR: Path = Path(__file__).resolve().parent.parent / "week3-tools" / "sandbox"
 
 # ── Safe AST interpreter ──────────────────────────────────────────────────────
 
