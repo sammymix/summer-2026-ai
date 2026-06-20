@@ -7,6 +7,7 @@ from pathlib import Path
 # pricing) is importable alongside week2-streaming/modules/.
 sys.path.append(str(Path(__file__).parent.parent))
 
+import anthropic
 from fastapi import FastAPI, File, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, StreamingResponse
@@ -17,6 +18,8 @@ from modules.api_client import APIClient, APIError
 from modules.conversation_store import ConversationStore
 from modules.document_store import DocumentStore
 from modules.prompt_registry import PromptRegistry
+from modules.streaming_tool_loop import stream_with_tools
+from modules.tool_assistant import TOOL_FUNCTIONS, TOOLS
 
 MODEL = "claude-sonnet-4-5"
 PROMPT_NAME = "startup_advisor"
@@ -43,6 +46,7 @@ if not os.getenv("ANTHROPIC_API_KEY"):
     raise RuntimeError("ANTHROPIC_API_KEY is not set.")
 
 api_client = APIClient(model=MODEL)
+async_client = anthropic.AsyncAnthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 registry = PromptRegistry()
 document_store = DocumentStore()
 conv_store = ConversationStore()
@@ -103,6 +107,69 @@ def _sse_generator(
         )
 
     yield "data: [DONE]\n\n"
+
+
+async def _sse_generator_tools(
+    system: str,
+    messages: list[dict],
+    *,
+    session_id: int | None = None,
+    persist_conv: ConversationStore | None = None,
+    user_message_text: str | None = None,
+):
+    if persist_conv is not None:
+        if session_id is None:
+            session_id = persist_conv.create_session(system)
+            yield f"data: [SESSION] {session_id}\n\n"
+        if user_message_text is not None:
+            persist_conv.add_message(session_id, "user", user_message_text, 0, 0)
+
+    system_block = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
+
+    assistant_chunks: list[str] = []
+    usage_inp = 0
+    usage_out = 0
+
+    async for event in stream_with_tools(
+        async_client,
+        messages,
+        system_block,
+        tools=TOOLS,
+        tool_functions=TOOL_FUNCTIONS,
+        model=MODEL,
+    ):
+        # Strip the "data: " prefix and "\n\n" suffix to inspect the payload
+        payload = event[6:-2]
+
+        if payload.startswith("[USAGE] "):
+            parts = payload[len("[USAGE] "):]
+            try:
+                inp_str, out_str = parts.split(",")
+                usage_inp = int(inp_str)
+                usage_out = int(out_str)
+            except ValueError:
+                pass
+            yield event
+
+        elif payload == "[DONE]":
+            if persist_conv is not None and session_id is not None:
+                persist_conv.add_message(
+                    session_id,
+                    "assistant",
+                    "".join(assistant_chunks),
+                    usage_inp,
+                    usage_out,
+                )
+            yield event
+
+        elif payload.startswith("["):
+            # [ERROR], [TOOL_USE], [TOOL_RESULT] — pass through, no persistence
+            yield event
+
+        else:
+            # Text token — collect for persistence, pass through to client
+            assistant_chunks.append(payload)
+            yield event
 
 
 @app.get("/")
@@ -234,7 +301,7 @@ async def chat(req: ChatRequest):
     messages = list(req.history) + [{"role": "user", "content": req.message}]
 
     return StreamingResponse(
-        _sse_generator(
+        _sse_generator_tools(
             system_text, messages,
             session_id=req.session_id,
             persist_conv=conv_store,

@@ -27,6 +27,10 @@ See @docs/conventions.md
         user-supplied math expressions; same eval/exec attack surface as
         week3-tools/. Listed explicitly rather than guarding all of modules/
         because no other file in modules/ has this exposure.
+    - week2-streaming/modules/**/*.py  — Week 2 backend modules that may
+        integrate tool-execution code during Day 7's integration work;
+        guarded proactively because any tool dispatch added here has the
+        same eval/exec attack surface as the Week 3 tools.
 .claude/agents/tool-reviewer.md — read-only subagent reviewing 
   tool definitions for description quality, schema alignment, 
   error handling, security boundaries
@@ -76,6 +80,18 @@ tests/test_streaming_tool_loop.py — 41 tests for stream_with_tools:
   - Tool result truncation: SSE ≤ 500 chars; full result sent to Claude
   - Input messages list not mutated across rounds
 
+## Week 2 + Week 3 integration (Day 7)
+/chat now supports tool use. Tools execute server-side within a single request via
+modules/streaming_tool_loop.py. [TOOL_USE]/[TOOL_RESULT] SSE events provide UI
+feedback only — client history remains plain text pairs (only text tokens are
+collected into assistant_chunks for ConversationStore persistence).
+
+Timeout: 60 000 ms (increased from 30 000 ms in index.html to accommodate
+web_search and multi-round tool calls).
+
+_sse_generator (sync, no tools) is kept for /documents/{id}/chat — PDF chat
+does not need tool use and benefits from the simpler sync path.
+
 ## Workflow for adding any new tool
 1. Write the tool definition + function
 2. PreToolUse hook runs automatically — blocks dangerous patterns
@@ -97,8 +113,10 @@ modules/                         ← Top-level shared modules (used across all w
   streaming_tool_loop.py         ← Async SSE streaming tool-use loop (stream_with_tools)
 
 week2-streaming/                 ← Week 2 FastAPI streaming backend
-  main.py                        ← FastAPI server; SSE streaming via APIClient; prompt caching on system block;
-                                    CORS for localhost:3000 and localhost:8000; run from THIS directory
+  main.py                        ← FastAPI server; /chat now tool-enabled via _sse_generator_tools +
+                                    stream_with_tools; plain /doc chat still uses sync _sse_generator;
+                                    prompt caching on system block; CORS for localhost:3000 and
+                                    localhost:8000; run from THIS directory
   static/index.html              ← Chat UI, served at http://localhost:8000/
   modules/                       ← Week 2 local modules (NOT shared with other weeks)
     api_client.py                ← Production Anthropic wrapper — use this for all API calls

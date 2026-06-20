@@ -66,6 +66,7 @@
     .msg.assistant { align-self: flex-start; background: #f0f0f0; color: #1a1a1a; border-bottom-left-radius: 4px; }
     .msg.thinking  { align-self: flex-start; background: #f0f0f0; color: #999;    border-bottom-left-radius: 4px; font-style: italic; }
     .msg.error     { align-self: flex-start; background: #fee2e2; color: #dc2626; border-bottom-left-radius: 4px; }
+    .msg.tool-indicator { align-self: flex-start; background: #f8f8f8; color: #888; border-bottom-left-radius: 4px; font-size: 12px; font-style: italic; padding: 6px 12px; max-width: 75%; }
 
     /* ── Input area ── */
     #input-area {
@@ -411,15 +412,17 @@
     chatEl.appendChild(thinkingEl);
     scrollBottom(true);
 
-    let assistantEl   = null;
-    let assistantText = '';
-    let firstToken    = true;
-    let finished      = false;   // guard against double-cleanup
+    let assistantEl      = null;
+    let assistantText    = '';
+    let firstToken       = true;
+    let finished         = false;   // guard against double-cleanup
+    let toolIndicatorEl  = null;
 
     function cleanup(error) {
       if (finished) return;
       finished = true;
       if (thinkingEl.parentNode) thinkingEl.remove();
+      if (toolIndicatorEl?.parentNode) toolIndicatorEl.remove();
       if (error) {
         if (assistantEl) assistantEl.remove();
         addMsg('error', error);
@@ -436,7 +439,7 @@
     let timeoutId = setTimeout(() => controller.abort(), 15_000);
     function resetInactivityTimeout() {
       clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => controller.abort(), 30_000);
+      timeoutId = setTimeout(() => controller.abort(), 60_000);
     }
 
     try {
@@ -501,6 +504,23 @@
             const id = parseInt(data.slice(9).trim(), 10);
             if (activeDocId) { docSessionId  = id; }
             else             { chatSessionId = id; }
+
+          } else if (data.startsWith('[TOOL_USE]')) {
+            resetInactivityTimeout();
+            let toolName = 'tool';
+            try { toolName = JSON.parse(data.slice(10).trim()).name; } catch {}
+            if (thinkingEl.parentNode) thinkingEl.remove();
+            if (toolIndicatorEl?.parentNode) toolIndicatorEl.remove();
+            toolIndicatorEl = document.createElement('div');
+            toolIndicatorEl.className = 'msg tool-indicator';
+            toolIndicatorEl.textContent = `🔧 Using ${toolName}…`;
+            chatEl.appendChild(toolIndicatorEl);
+            scrollBottom(true);
+
+          } else if (data.startsWith('[TOOL_RESULT]')) {
+            resetInactivityTimeout();
+            if (toolIndicatorEl?.parentNode) toolIndicatorEl.remove();
+            toolIndicatorEl = null;
 
           } else if (data.startsWith('[ERROR]')) {
             const msg = data.slice(7).trim() || 'An error occurred.';

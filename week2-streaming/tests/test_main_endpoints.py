@@ -41,6 +41,14 @@ def _stream_tokens(*tokens, inp=10, out=5):
     yield {"type": "usage", "input_tokens": inp, "output_tokens": out}
 
 
+async def _async_sse_stream(*tokens, inp=10, out=5):
+    """Async generator yielding SSE-formatted events, like stream_with_tools()."""
+    for t in tokens:
+        yield f"data: {t}\n\n"
+    yield f"data: [USAGE] {inp},{out}\n\n"
+    yield "data: [DONE]\n\n"
+
+
 # ---------------------------------------------------------------------------
 # /health
 # ---------------------------------------------------------------------------
@@ -144,12 +152,13 @@ def test_chat_uses_active_registry_prompt_when_no_override():
 
     captured = {}
 
-    def fake_stream(system, messages, **kwargs):
-        captured["system"] = system
-        yield from _stream_tokens("hello")
+    async def fake_stream_with_tools(client, messages, system_block, **kwargs):
+        captured["system"] = system_block[0]["text"]
+        async for event in _async_sse_stream("hello"):
+            yield event
 
     with patch.object(main, "registry", mock_registry):
-        with patch.object(main.api_client, "stream", fake_stream):
+        with patch("main.stream_with_tools", fake_stream_with_tools):
             with TestClient(app) as client:
                 r = client.post("/chat", json={"message": "hi"})
 
@@ -163,12 +172,13 @@ def test_chat_uses_req_system_override_when_provided():
 
     captured = {}
 
-    def fake_stream(system, messages, **kwargs):
-        captured["system"] = system
-        yield from _stream_tokens("hello")
+    async def fake_stream_with_tools(client, messages, system_block, **kwargs):
+        captured["system"] = system_block[0]["text"]
+        async for event in _async_sse_stream("hello"):
+            yield event
 
     with patch.object(main, "registry", mock_registry):
-        with patch.object(main.api_client, "stream", fake_stream):
+        with patch("main.stream_with_tools", fake_stream_with_tools):
             with TestClient(app) as client:
                 r = client.post("/chat", json={"message": "hi", "system": "Override prompt."})
 
@@ -181,11 +191,12 @@ def test_chat_sse_stream_contains_done_sentinel():
     mock_registry = MagicMock()
     mock_registry.get_active.return_value = _make_prompt()
 
-    def fake_stream(system, messages, **kwargs):
-        yield from _stream_tokens("word")
+    async def fake_stream_with_tools(client, messages, system_block, **kwargs):
+        async for event in _async_sse_stream("word"):
+            yield event
 
     with patch.object(main, "registry", mock_registry):
-        with patch.object(main.api_client, "stream", fake_stream):
+        with patch("main.stream_with_tools", fake_stream_with_tools):
             with TestClient(app) as client:
                 r = client.post("/chat", json={"message": "hi"})
 
@@ -196,11 +207,12 @@ def test_chat_sse_stream_contains_usage_event():
     mock_registry = MagicMock()
     mock_registry.get_active.return_value = _make_prompt()
 
-    def fake_stream(system, messages, **kwargs):
-        yield from _stream_tokens("word", inp=42, out=7)
+    async def fake_stream_with_tools(client, messages, system_block, **kwargs):
+        async for event in _async_sse_stream("word", inp=42, out=7):
+            yield event
 
     with patch.object(main, "registry", mock_registry):
-        with patch.object(main.api_client, "stream", fake_stream):
+        with patch("main.stream_with_tools", fake_stream_with_tools):
             with TestClient(app) as client:
                 r = client.post("/chat", json={"message": "hi"})
 
@@ -213,14 +225,15 @@ def test_chat_propagates_history_to_stream():
 
     captured = {}
 
-    def fake_stream(system, messages, **kwargs):
+    async def fake_stream_with_tools(client, messages, system_block, **kwargs):
         captured["messages"] = messages
-        yield from _stream_tokens()
+        async for event in _async_sse_stream():
+            yield event
 
     history = [{"role": "user", "content": "earlier"}, {"role": "assistant", "content": "yes"}]
 
     with patch.object(main, "registry", mock_registry):
-        with patch.object(main.api_client, "stream", fake_stream):
+        with patch("main.stream_with_tools", fake_stream_with_tools):
             with TestClient(app) as client:
                 client.post("/chat", json={"message": "now", "history": history})
 

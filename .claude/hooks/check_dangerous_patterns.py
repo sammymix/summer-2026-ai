@@ -8,6 +8,10 @@ Guarded paths:
       which evaluates user-supplied expressions; same attack surface as
       week3-tools/ but lives outside it, so it is listed explicitly rather
       than broadening the glob to all of modules/.
+  - week2-streaming/modules/**/*.py  — Week 2 backend modules that may
+      integrate tool-execution code during Day 7's integration work;
+      guarded proactively because any tool dispatch added here would
+      have the same eval/exec attack surface as the Week 3 tools.
 
 Fires before Write and Edit tool calls. Exits 2 (intentional block) if a
 forbidden pattern is detected in a guarded file; exits 0 otherwise.
@@ -46,6 +50,13 @@ def is_guarded_py(file_path: str) -> bool:
         # both relative ("modules/tool_assistant.py") and absolute paths work.
         if len(parts) >= 2 and parts[-2] == "modules" and parts[-1] == "tool_assistant.py":
             return True
+        # Check week2-streaming/modules/ subtree — covers tool-execution code
+        # integrated into the Week 2 backend during Day 7's integration work.
+        if "week2-streaming" in parts and "modules" in parts:
+            week2_idx = parts.index("week2-streaming")
+            modules_idx = parts.index("modules")
+            if modules_idx > week2_idx:
+                return True
         return False
     except Exception:
         return False
@@ -84,7 +95,7 @@ def main() -> None:
             print(
                 f"BLOCKED: pattern '{display_name}' found in {file_path}. "
                 "This pattern is forbidden in guarded paths "
-                "(week3-tools/**/*.py, modules/tool_assistant.py) per CLAUDE.md security rules.",
+                "(week3-tools/**/*.py, modules/tool_assistant.py, week2-streaming/modules/**/*.py) per CLAUDE.md security rules.",
                 file=sys.stderr,
             )
             sys.exit(2)
