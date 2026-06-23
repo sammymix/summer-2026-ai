@@ -242,7 +242,9 @@ docs/                            ← Reference docs linked from CLAUDE.md
 
 ### api_call1.py (week1)
 - Intentionally imports `load_dotenv` without calling it — do not add `load_dotenv()`
-
+- MCP server access can default broader than intended — always 
+  explicitly verify read-only scoping with a rejected write 
+  attempt before trusting the connection
 
 ## Commands
 

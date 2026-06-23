@@ -1,0 +1,9 @@
+[[sources]]
+id = "conversations"
+name = "conversations"
+dsn = "sqlite:///Users/samueljeanlys/Documents/summer-AI/data/conversations.db"
+
+[[tools]]
+name = "execute_sql"
+source = "conversations"
+readonly = true

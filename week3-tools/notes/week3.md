@@ -170,4 +170,20 @@ needs to change in main.py tomorrow]
   across conversation turns without re-calling it
 
 ### What I want to understand better before Month 2 (Agentic AI)
+
+## Week 4, Day 1 — MCP Notes
+
+### Two separate "tool" systems I now have
+1. API-level tools (Week 3) — invoked by Claude during MY 
+   application's API calls
+2. MCP servers (today) — invoked by Claude Code during MY 
+   development sessions
+
+### Read-only boundary test result
+[what happened when you tested the write rejection]
+
+### Open question for Day 2
+Does the document Q&A capstone need MCP at runtime, or is 
+MCP purely dev-time tooling for me? (Likely answer: purely 
+dev-time — confirm during Day 2's audit)
 -
