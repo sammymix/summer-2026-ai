@@ -116,10 +116,11 @@ async def _sse_generator_tools(
     session_id: int | None = None,
     persist_conv: ConversationStore | None = None,
     user_message_text: str | None = None,
+    document_id: int | None = None,
 ):
     if persist_conv is not None:
         if session_id is None:
-            session_id = persist_conv.create_session(system)
+            session_id = persist_conv.create_session(system, document_id)
             yield f"data: [SESSION] {session_id}\n\n"
         if user_message_text is not None:
             persist_conv.add_message(session_id, "user", user_message_text, 0, 0)
@@ -270,17 +271,19 @@ async def document_chat(document_id: int, req: DocChatRequest):
                 "media_type": "application/pdf",
                 "data": b64_data,
             },
+            "cache_control": {"type": "ephemeral"},
         },
         {"type": "text", "text": req.message},
     ]
     messages = list(req.history) + [{"role": "user", "content": user_content}]
 
     return StreamingResponse(
-        _sse_generator(
+        _sse_generator_tools(
             _DOC_SYSTEM, messages,
             session_id=req.session_id,
             persist_conv=conv_store,
             user_message_text=req.message,
+            document_id=document_id,
         ),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},

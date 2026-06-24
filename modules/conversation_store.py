@@ -30,6 +30,7 @@ def _init_db(conn: sqlite3.Connection) -> None:
         CREATE TABLE IF NOT EXISTS sessions (
             id            INTEGER PRIMARY KEY AUTOINCREMENT,
             system_prompt TEXT    NOT NULL,
+            document_id   INTEGER,
             created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
         );
 
@@ -44,6 +45,14 @@ def _init_db(conn: sqlite3.Connection) -> None:
         );
     """)
     conn.commit()
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Add columns introduced after the initial schema without data loss."""
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(sessions)")}
+    if "document_id" not in existing:
+        conn.execute("ALTER TABLE sessions ADD COLUMN document_id INTEGER")
+        conn.commit()
 
 
 class ConversationStore:
@@ -63,10 +72,12 @@ class ConversationStore:
         if db_path == ":memory:":
             self._mem_conn = _get_connection(":memory:")
             _init_db(self._mem_conn)
+            _migrate(self._mem_conn)
         else:
             self._mem_conn = None
             with _get_connection(self._db_path) as conn:
                 _init_db(conn)
+                _migrate(conn)
 
     def _conn(self):
         """Return the appropriate connection for this store."""
@@ -78,20 +89,22 @@ class ConversationStore:
     # Public API
     # ------------------------------------------------------------------
 
-    def create_session(self, system_prompt: str) -> int:
+    def create_session(self, system_prompt: str, document_id: int | None = None) -> int:
         """
         Open a new conversation session.
 
         Args:
             system_prompt: The system prompt used for this session.
+            document_id:   Optional ID of the document this session is about.
+                           None for plain chat sessions.
 
         Returns:
             The integer session_id of the newly created session.
         """
         with self._conn() as conn:
             cur = conn.execute(
-                "INSERT INTO sessions (system_prompt) VALUES (?)",
-                (system_prompt,),
+                "INSERT INTO sessions (system_prompt, document_id) VALUES (?, ?)",
+                (system_prompt, document_id),
             )
             conn.commit()
             return cur.lastrowid
@@ -190,6 +203,24 @@ class ConversationStore:
                 """
             ).fetchall()
             return [dict(r) for r in rows]
+
+    def get_sessions_for_document(self, document_id: int) -> list[dict]:
+        """
+        Return all sessions associated with a given document_id.
+
+        Args:
+            document_id: The document ID to filter by.
+
+        Returns:
+            List of session dicts ordered by created_at descending.
+            Empty list if no sessions exist for that document_id.
+        """
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT * FROM sessions WHERE document_id = ? ORDER BY created_at DESC",
+                (document_id,),
+            ).fetchall()
+            return [dict(row) for row in rows]
 
     def get_total_cost_estimate(self, session_id: int) -> float:
         """

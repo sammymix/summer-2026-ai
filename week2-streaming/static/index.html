@@ -153,6 +153,33 @@
     #clear-doc-btn { font-size: 12px; color: #aaa; text-decoration: none; margin-left: 2px; }
     #clear-doc-btn:hover { color: #dc2626; }
 
+    /* ── Document library (chip row) ── */
+    #doc-library {
+      display: none;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 16px 0;
+      background: #fafafa;
+      border-top: 1px solid #e5e5e5;
+      flex-shrink: 0;
+    }
+    .doc-chip {
+      background: #f0f0f0;
+      border: 1px solid #e0e0e0;
+      border-radius: 12px;
+      padding: 2px 10px;
+      font-size: 12px;
+      color: #555;
+      cursor: pointer;
+      white-space: nowrap;
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .doc-chip:hover  { background: #e5e5e5; }
+    .doc-chip.active { background: #0066cc; color: #fff; border-color: #0066cc; }
+
     /* ── Welcome screen ── */
     #welcome {
       flex: 1;
@@ -225,6 +252,7 @@
   </div>
 </div>
 
+<div id="doc-library"></div>
 <div id="doc-panel">
   <input type="file" id="upload-input" accept=".pdf" style="display:none">
   <button id="upload-btn">📄 Upload PDF</button>
@@ -252,7 +280,8 @@
   const docActive   = document.getElementById('doc-active');
   const docNameEl   = document.getElementById('doc-name');
   const docTokensEl = document.getElementById('doc-tokens');
-  const clearDocBtn = document.getElementById('clear-doc-btn');
+  const clearDocBtn  = document.getElementById('clear-doc-btn');
+  const docLibraryEl = document.getElementById('doc-library');
 
   let history           = [];   // [{role, content}, ...]
   let totalInputTokens  = 0;
@@ -329,6 +358,7 @@
       docTokensEl.textContent  = `(~${data.token_estimate.toLocaleString()} tokens)`;
       uploadBtn.style.display  = 'none';
       docActive.style.display  = 'flex';
+      await loadDocumentList();
 
     } catch {
       addMsg('error', 'Could not reach the server. Make sure it is running and try again.');
@@ -339,12 +369,61 @@
   }
 
   function clearDocument() {
-    activeDocId              = null;
-    docSessionId             = null;
-    docActive.style.display  = 'none';
-    uploadBtn.style.display  = '';
-    docNameEl.textContent    = '';
-    docTokensEl.textContent  = '';
+    activeDocId      = null;
+    docSessionId     = null;
+    history          = [];
+    chatSessionId    = null;
+    totalInputTokens = totalOutputTokens = 0;
+    statsEl.textContent     = 'Tokens: — | Cost: —';
+    docActive.style.display = 'none';
+    uploadBtn.style.display = '';
+    docNameEl.textContent   = '';
+    docTokensEl.textContent = '';
+    chatEl.innerHTML        = '<div id="welcome"><strong>Claude Chat</strong>Upload a PDF or start chatting.<br>Try asking about databases, tech stack, or startup strategy.</div>';
+    document.querySelectorAll('.doc-chip').forEach(c => c.classList.remove('active'));
+  }
+
+  // ── Document library ──────────────────────────────────────────────────────
+  async function loadDocumentList() {
+    try {
+      const res = await fetch('/documents');
+      if (!res.ok) return;
+      const { documents } = await res.json();
+      renderDocLibrary(documents);
+    } catch { /* non-critical — silently skip */ }
+  }
+
+  function renderDocLibrary(docs) {
+    docLibraryEl.innerHTML = '';
+    if (!docs.length) { docLibraryEl.style.display = 'none'; return; }
+    docs.forEach(doc => {
+      const chip = document.createElement('span');
+      chip.className    = 'doc-chip' + (doc.id === activeDocId ? ' active' : '');
+      chip.dataset.docId = String(doc.id);
+      chip.title        = doc.filename;
+      chip.textContent  = doc.filename;
+      chip.addEventListener('click', () => selectDocument(doc));
+      docLibraryEl.appendChild(chip);
+    });
+    docLibraryEl.style.display = 'flex';
+  }
+
+  function selectDocument(doc) {
+    if (doc.id === activeDocId) return;
+    activeDocId      = doc.id;
+    docSessionId     = null;
+    history          = [];
+    chatSessionId    = null;
+    totalInputTokens = totalOutputTokens = 0;
+    statsEl.textContent     = 'Tokens: — | Cost: —';
+    chatEl.innerHTML        = '<div id="welcome"><strong>Claude Chat</strong>Upload a PDF or start chatting.<br>Try asking about databases, tech stack, or startup strategy.</div>';
+    docNameEl.textContent   = doc.filename;
+    docTokensEl.textContent = `(~${doc.token_estimate.toLocaleString()} tokens)`;
+    uploadBtn.style.display = 'none';
+    docActive.style.display = 'flex';
+    document.querySelectorAll('.doc-chip').forEach(c =>
+      c.classList.toggle('active', c.dataset.docId === String(doc.id))
+    );
   }
 
   sendBtn.addEventListener('click', sendMessage);
@@ -572,6 +651,9 @@
       clearTimeout(timeoutId);
     }
   }
+
+  // Populate library from server state on startup
+  loadDocumentList();
 </script>
 
 </body>

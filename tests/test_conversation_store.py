@@ -151,6 +151,26 @@ class TestListSessions:
 
 
 # ---------------------------------------------------------------------------
+# get_sessions_for_document
+# ---------------------------------------------------------------------------
+
+class TestGetSessionsForDocument:
+    def test_returns_only_matching_document_sessions(self, store):
+        sid1 = store.create_session("prompt A", document_id=42)
+        sid2 = store.create_session("prompt B", document_id=42)
+        store.create_session("prompt C", document_id=99)
+        result = store.get_sessions_for_document(42)
+        assert len(result) == 2
+        ids = {r["id"] for r in result}
+        assert ids == {sid1, sid2}
+
+    def test_returns_empty_list_for_document_with_no_sessions(self, store):
+        store.create_session("prompt", document_id=1)
+        result = store.get_sessions_for_document(999)
+        assert result == []
+
+
+# ---------------------------------------------------------------------------
 # get_total_cost_estimate
 # ---------------------------------------------------------------------------
 

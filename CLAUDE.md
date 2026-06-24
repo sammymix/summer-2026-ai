@@ -89,8 +89,9 @@ collected into assistant_chunks for ConversationStore persistence).
 Timeout: 60 000 ms (increased from 30 000 ms in index.html to accommodate
 web_search and multi-round tool calls).
 
-_sse_generator (sync, no tools) is kept for /documents/{id}/chat — PDF chat
-does not need tool use and benefits from the simpler sync path.
+_sse_generator (sync, no tools) is kept in main.py but no longer used by any
+route — /documents/{id}/chat was migrated to _sse_generator_tools() in Week 4
+Day 2. Do not remove it yet; it serves as a reference for the sync path.
 
 ## Workflow for adding any new tool
 1. Write the tool definition + function
@@ -113,10 +114,10 @@ modules/                         ← Top-level shared modules (used across all w
   streaming_tool_loop.py         ← Async SSE streaming tool-use loop (stream_with_tools)
 
 week2-streaming/                 ← Week 2 FastAPI streaming backend
-  main.py                        ← FastAPI server; /chat now tool-enabled via _sse_generator_tools +
-                                    stream_with_tools; plain /doc chat still uses sync _sse_generator;
-                                    prompt caching on system block; CORS for localhost:3000 and
-                                    localhost:8000; run from THIS directory
+  main.py                        ← FastAPI server; both /chat and /documents/{id}/chat use
+                                    _sse_generator_tools + stream_with_tools (tool-enabled, async);
+                                    prompt caching on system block and document block; CORS for
+                                    localhost:3000 and localhost:8000; run from THIS directory
   static/index.html              ← Chat UI, served at http://localhost:8000/
   modules/                       ← Week 2 local modules (NOT shared with other weeks)
     api_client.py                ← Production Anthropic wrapper — use this for all API calls
@@ -245,7 +246,13 @@ docs/                            ← Reference docs linked from CLAUDE.md
 - MCP server access can default broader than intended — always 
   explicitly verify read-only scoping with a rejected write 
   attempt before trusting the connection
-
+  
+## Architecture update (Week 4 Day 2)
+/documents/{id}/chat is being migrated from _sse_generator() 
+(old sync non-tool path) to _sse_generator_tools() (Week 3 tool 
+path) as part of the June capstone. The previous CLAUDE.md note 
+accepting the simpler sync path is now superseded — capstone 
+scope requires tools in document conversations.
 ## Commands
 
 ```bash
