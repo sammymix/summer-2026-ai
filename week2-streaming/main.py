@@ -259,8 +259,11 @@ async def document_chat(document_id: int, req: DocChatRequest):
     except ValueError:
         raise HTTPException(status_code=404, detail=f"Document {document_id} not found.")
 
-    with open(doc["file_path"], "rb") as f:
-        pdf_bytes = f.read()
+    try:
+        with open(doc["file_path"], "rb") as f:
+            pdf_bytes = f.read()
+    except (FileNotFoundError, OSError):
+        raise HTTPException(status_code=404, detail="Document file is missing from disk. Please re-upload.")
     b64_data = base64.standard_b64encode(pdf_bytes).decode("utf-8")
 
     user_content = [
