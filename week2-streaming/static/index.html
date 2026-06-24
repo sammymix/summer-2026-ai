@@ -67,6 +67,7 @@
     .msg.thinking  { align-self: flex-start; background: #f0f0f0; color: #999;    border-bottom-left-radius: 4px; font-style: italic; }
     .msg.error     { align-self: flex-start; background: #fee2e2; color: #dc2626; border-bottom-left-radius: 4px; }
     .msg.tool-indicator { align-self: flex-start; background: #f8f8f8; color: #888; border-bottom-left-radius: 4px; font-size: 12px; font-style: italic; padding: 6px 12px; max-width: 75%; }
+    .msg.system-notice { align-self: center; background: none; color: #bbb; font-size: 12px; font-style: italic; padding: 4px 0; }
 
     /* ── Input area ── */
     #input-area {
@@ -153,32 +154,84 @@
     #clear-doc-btn { font-size: 12px; color: #aaa; text-decoration: none; margin-left: 2px; }
     #clear-doc-btn:hover { color: #dc2626; }
 
-    /* ── Document library (chip row) ── */
+    /* ── Document library panel ── */
     #doc-library {
-      display: none;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 6px;
-      padding: 6px 16px 0;
       background: #fafafa;
       border-top: 1px solid #e5e5e5;
       flex-shrink: 0;
     }
-    .doc-chip {
-      background: #f0f0f0;
-      border: 1px solid #e0e0e0;
-      border-radius: 12px;
-      padding: 2px 10px;
+    #doc-library-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 16px;
       font-size: 12px;
-      color: #555;
+      color: #666;
       cursor: pointer;
+      user-select: none;
+    }
+    #doc-library-header:hover { color: #333; }
+    #doc-library-toggle { font-size: 10px; color: #aaa; }
+    #doc-library-body {
+      padding: 4px 16px 8px;
+    }
+    #doc-library-empty {
+      font-size: 12px;
+      color: #bbb;
+      padding: 2px 0 4px;
+      font-style: italic;
+    }
+    .doc-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .doc-row:last-child { border-bottom: none; }
+    .doc-row-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .doc-row-name {
+      font-size: 13px;
+      color: #333;
       white-space: nowrap;
-      max-width: 180px;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .doc-chip:hover  { background: #e5e5e5; }
-    .doc-chip.active { background: #0066cc; color: #fff; border-color: #0066cc; }
+    .doc-row-tokens {
+      font-size: 11px;
+      color: #aaa;
+    }
+    .doc-select-btn {
+      flex-shrink: 0;
+      background: none;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-size: 11px;
+      color: #555;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .doc-select-btn:hover { background: #f0f0f0; }
+    .doc-select-btn.active {
+      background: #0066cc;
+      color: #fff;
+      border-color: #0066cc;
+    }
+    .doc-delete-btn {
+      flex-shrink: 0;
+      background: none;
+      border: none;
+      padding: 2px 4px;
+      font-size: 13px;
+      color: #ccc;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .doc-delete-btn:hover { color: #dc2626; }
 
     /* ── Welcome screen ── */
     #welcome {
@@ -252,7 +305,15 @@
   </div>
 </div>
 
-<div id="doc-library"></div>
+<div id="doc-library" style="display:none">
+  <div id="doc-library-header">
+    <span id="doc-library-label">📄 Documents</span>
+    <span id="doc-library-toggle">▶</span>
+  </div>
+  <div id="doc-library-body" style="display:none">
+    <div id="doc-library-empty" style="display:none">No documents uploaded yet.</div>
+  </div>
+</div>
 <div id="doc-panel">
   <input type="file" id="upload-input" accept=".pdf" style="display:none">
   <button id="upload-btn">📄 Upload PDF</button>
@@ -281,7 +342,13 @@
   const docNameEl   = document.getElementById('doc-name');
   const docTokensEl = document.getElementById('doc-tokens');
   const clearDocBtn  = document.getElementById('clear-doc-btn');
-  const docLibraryEl = document.getElementById('doc-library');
+  const docLibraryEl     = document.getElementById('doc-library');
+  const docLibraryHeader = document.getElementById('doc-library-header');
+  const docLibraryLabel  = document.getElementById('doc-library-label');
+  const docLibraryToggle = document.getElementById('doc-library-toggle');
+  const docLibraryBody   = document.getElementById('doc-library-body');
+  const docLibraryEmpty  = document.getElementById('doc-library-empty');
+  let libExpanded = false;
 
   let history           = [];   // [{role, content}, ...]
   let totalInputTokens  = 0;
@@ -358,7 +425,12 @@
       docTokensEl.textContent  = `(~${data.token_estimate.toLocaleString()} tokens)`;
       uploadBtn.style.display  = 'none';
       docActive.style.display  = 'flex';
-      await loadDocumentList();
+      await loadDocumentList();  // refresh list + auto-expand to show new doc
+      if (!libExpanded) {
+        libExpanded = true;
+        docLibraryBody.style.display = '';
+        docLibraryToggle.textContent = '▼';
+      }
 
     } catch {
       addMsg('error', 'Could not reach the server. Make sure it is running and try again.');
@@ -379,8 +451,9 @@
     uploadBtn.style.display = '';
     docNameEl.textContent   = '';
     docTokensEl.textContent = '';
-    chatEl.innerHTML        = '<div id="welcome"><strong>Claude Chat</strong>Upload a PDF or start chatting.<br>Try asking about databases, tech stack, or startup strategy.</div>';
-    document.querySelectorAll('.doc-chip').forEach(c => c.classList.remove('active'));
+    chatEl.innerHTML        = '';
+    addMsg('system-notice', 'Document removed. Starting fresh.');
+    updateLibraryActiveState();
   }
 
   // ── Document library ──────────────────────────────────────────────────────
@@ -393,19 +466,73 @@
     } catch { /* non-critical — silently skip */ }
   }
 
+  // Toggle collapse/expand
+  docLibraryHeader.addEventListener('click', () => {
+    libExpanded = !libExpanded;
+    docLibraryBody.style.display  = libExpanded ? '' : 'none';
+    docLibraryToggle.textContent  = libExpanded ? '▼' : '▶';
+  });
+
   function renderDocLibrary(docs) {
-    docLibraryEl.innerHTML = '';
-    if (!docs.length) { docLibraryEl.style.display = 'none'; return; }
+    // Clear existing rows (leave the empty placeholder in place)
+    docLibraryBody.querySelectorAll('.doc-row').forEach(r => r.remove());
+
+    if (!docs.length) {
+      docLibraryEl.style.display   = '';
+      docLibraryEmpty.style.display = '';
+      docLibraryLabel.textContent   = '📄 Documents';
+      return;
+    }
+
+    docLibraryEl.style.display   = '';
+    docLibraryEmpty.style.display = 'none';
+    docLibraryLabel.textContent   = `📄 Documents (${docs.length})`;
+
     docs.forEach(doc => {
-      const chip = document.createElement('span');
-      chip.className    = 'doc-chip' + (doc.id === activeDocId ? ' active' : '');
-      chip.dataset.docId = String(doc.id);
-      chip.title        = doc.filename;
-      chip.textContent  = doc.filename;
-      chip.addEventListener('click', () => selectDocument(doc));
-      docLibraryEl.appendChild(chip);
+      const row = document.createElement('div');
+      row.className      = 'doc-row';
+      row.dataset.docId  = String(doc.id);
+
+      const info = document.createElement('div');
+      info.className = 'doc-row-info';
+
+      const name = document.createElement('div');
+      name.className   = 'doc-row-name';
+      name.textContent = doc.filename;
+      name.title       = doc.filename;
+
+      const tokens = document.createElement('div');
+      tokens.className   = 'doc-row-tokens';
+      tokens.textContent = `~${doc.token_estimate.toLocaleString()} tokens`;
+
+      info.appendChild(name);
+      info.appendChild(tokens);
+
+      const selectBtn = document.createElement('button');
+      selectBtn.className   = 'doc-select-btn' + (doc.id === activeDocId ? ' active' : '');
+      selectBtn.textContent = doc.id === activeDocId ? 'Active' : 'Select';
+      selectBtn.addEventListener('click', () => selectDocument(doc));
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.className   = 'doc-delete-btn';
+      deleteBtn.textContent = '🗑';
+      deleteBtn.title       = 'Delete document';
+      deleteBtn.addEventListener('click', () => deleteDocument(doc.id));
+
+      row.appendChild(info);
+      row.appendChild(selectBtn);
+      row.appendChild(deleteBtn);
+      docLibraryBody.appendChild(row);
     });
-    docLibraryEl.style.display = 'flex';
+  }
+
+  function updateLibraryActiveState() {
+    docLibraryBody.querySelectorAll('.doc-row').forEach(row => {
+      const isActive   = row.dataset.docId === String(activeDocId);
+      const selectBtn  = row.querySelector('.doc-select-btn');
+      selectBtn.className   = 'doc-select-btn' + (isActive ? ' active' : '');
+      selectBtn.textContent = isActive ? 'Active' : 'Select';
+    });
   }
 
   function selectDocument(doc) {
@@ -421,9 +548,38 @@
     docTokensEl.textContent = `(~${doc.token_estimate.toLocaleString()} tokens)`;
     uploadBtn.style.display = 'none';
     docActive.style.display = 'flex';
-    document.querySelectorAll('.doc-chip').forEach(c =>
-      c.classList.toggle('active', c.dataset.docId === String(doc.id))
-    );
+    updateLibraryActiveState();
+  }
+
+  async function deleteDocument(docId) {
+    if (streaming) return;
+    try {
+      const res = await fetch(`/documents/${docId}`, { method: 'DELETE' });
+      if (!res.ok && res.status !== 204) return;  // silently skip on error
+    } catch { return; }
+
+    // Remove row from DOM immediately
+    const row = docLibraryBody.querySelector(`.doc-row[data-doc-id="${docId}"]`);
+    if (row) row.remove();
+
+    // Update count label
+    const remaining = docLibraryBody.querySelectorAll('.doc-row').length;
+    if (remaining === 0) {
+      docLibraryEmpty.style.display = '';
+      docLibraryLabel.textContent   = '📄 Documents';
+    } else {
+      docLibraryLabel.textContent = `📄 Documents (${remaining})`;
+    }
+
+    // If the deleted doc was active, reset the status bar
+    if (docId === activeDocId) {
+      activeDocId  = null;
+      docSessionId = null;
+      docActive.style.display = 'none';
+      uploadBtn.style.display = '';
+      docNameEl.textContent   = '';
+      docTokensEl.textContent = '';
+    }
   }
 
   sendBtn.addEventListener('click', sendMessage);
