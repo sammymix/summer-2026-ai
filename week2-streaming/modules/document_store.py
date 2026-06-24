@@ -136,9 +136,15 @@ class DocumentStore:
             doc_id = cur.lastrowid
 
         # Step 2: write the file using the id in the name.
-        safe_name = f"doc_{doc_id}_{filename}"
+        safe_name = f"doc_{doc_id}_{Path(filename).name}"
         file_path = self._upload_dir / safe_name
-        file_path.write_bytes(file_bytes)
+        try:
+            file_path.write_bytes(file_bytes)
+        except OSError as e:
+            with self._conn() as conn:
+                conn.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
+                conn.commit()
+            raise ValueError(f"Failed to save document file: {e}") from e
 
         # Step 3: store the resolved absolute path.
         with self._conn() as conn:

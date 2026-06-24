@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Claude Chat</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.6/purify.min.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -555,7 +556,7 @@
     if (streaming) return;
     try {
       const res = await fetch(`/documents/${docId}`, { method: 'DELETE' });
-      if (!res.ok && res.status !== 204) return;  // silently skip on error
+      if (!res.ok && res.status !== 204 && res.status !== 404) return;  // silently skip on error
     } catch { return; }
 
     // Remove row from DOM immediately
@@ -587,6 +588,7 @@
     if (streaming) return;
     history = [];
     chatSessionId = null;
+    docSessionId = null;
     totalInputTokens = totalOutputTokens = 0;
     statsEl.textContent = 'Tokens: — | Cost: —';
     chatEl.innerHTML = '<div id="welcome"><strong>Claude Chat</strong>Upload a PDF or start chatting.<br>Try asking about databases, tech stack, or startup strategy.</div>';
@@ -728,7 +730,7 @@
             history.push({ role: 'user',      content: message });
             history.push({ role: 'assistant', content: assistantText });
             if (assistantEl && hasMarkdown(assistantText)) {
-              assistantEl.innerHTML = marked.parse(assistantText);
+              assistantEl.innerHTML = DOMPurify.sanitize(marked.parse(assistantText));
               assistantEl.classList.add('markdown');
             }
             cleanup(null);
