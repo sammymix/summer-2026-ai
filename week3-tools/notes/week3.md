@@ -186,4 +186,259 @@ needs to change in main.py tomorrow]
 Does the document Q&A capstone need MCP at runtime, or is 
 MCP purely dev-time tooling for me? (Likely answer: purely 
 dev-time — confirm during Day 2's audit)
+
+12:36 PMClaude responded: Product DescriptionProduct Description
+Document Q&A Assistant — June 2026 Capstone
+A streaming FastAPI application that lets users upload PDFs and ask questions about them in real time, with Claude as the reasoning engine and a full tool-use layer available during document conversations.
+
+What it does
+Users upload a PDF through a browser UI. The assistant reads the document and answers questions about it — streaming responses token by token so the interface feels live rather than frozen. Tools like calculate are available during document conversations, so questions like "what is 15% of the revenue figure on page 3?" get a real computed answer, not an approximation. A persistent document library lets users switch between previously uploaded files without re-uploading.
+
+How it's built
+Streaming architecture — two deliberate paths:
+The backend uses two separate SSE generators depending on the request type:
+/chat (general)           → synchronous generator
+                            simpler, thread-pooled by Starlette
+
+/documents/{id}/chat      → async generator (stream_with_tools)
+                            supports up to 5 tool-use rounds per turn
+                            guarded against infinite loops via max_rounds
+Both emit the same SSE sentinel format so the frontend handles them identically: [TOOL_USE], [TOOL_RESULT], [USAGE], [DONE].
+Prompt caching — the cost lever:
+On the first message to a document, the server base64-encodes the PDF and attaches it as an Anthropic document block with cache_control: ephemeral. On every subsequent turn in the same conversation, Claude reads from the prompt cache instead of re-ingesting the full file — cutting input token costs roughly 10x for multi-turn document conversations.
+Storage — two narrow SQLite stores:
+ConversationStore   → sessions, messages, token counts, cost estimates
+                      includes document_id column for associating 
+                      conversations with specific documents
+
+DocumentStore       → document metadata, file paths, token estimates
+                      files stored on disk in data/uploads/
+Schemas are kept narrow with no joins between the two stores. The client is the source of truth for conversation history (resent on every request); the DB is audit-only and never replayed into a live API call.
+Frontend — zero framework overhead:
+Vanilla JavaScript with fetch + ReadableStream (not EventSource, which doesn't support POST). The SSE parser handles plain text tokens and named sentinels in a single loop. Tool activity renders as a live 🔧 Using {tool_name}... indicator that appears and disappears within the stream. A live cost estimate updates after each turn from the [USAGE] event.
+Security review pipeline:
+A PreToolUse Claude Code hook blocks eval(), exec(), and compile() from being written into tool-related Python files — enforced at the file-write level, not by convention. A read-only subagent reviews all tool definitions for description quality, schema alignment, and error handling before any tool is merged.
+
+Deliberate tradeoffs
+DecisionWhat was chosenWhyToken estimationHeuristic: bytes / 1000 * 1.5No PDF parsing library needed; accurate enough for upload-time rejectionAuthenticationNoneSingle-user local environment — explicitly out of scopeSession stateClient-side (history resent each turn)Simpler, stateless server; DB is audit log not replay sourceCalculator toolAST-only, no eval()Clean security boundary; enforced by pre-commit hookDocument historyClient resends plain text pairs onlyTool results are stateless and re-callable; structured history deferred until neededStreaming timeout60 secondsAccommodates web search and multi-round tool calls
+
+What was built across Month 1 to get here
+This capstone reused roughly 70% of infrastructure built across Weeks 1-3 rather than being built from scratch:
+Week 1  → ConversationStore, token tracking, error handling patterns
+Week 2  → FastAPI streaming backend, DocumentStore, prompt versioning
+Week 3  → Tool loop (stream_with_tools), structured extraction, 
+          automated review pipeline (hooks + subagents)
+Week 4  → MCP integration (dev tooling), unified doc Q&A with 
+          tool support, document library, security fixes from 
+          two-Claude review
+The two-Claude cold review in Week 4 Day 5 caught 12 findings including a path traversal bug in filename handling, an XSS vector via marked.parse() without sanitization, and an orphaned DB row on failed file writes — all fixed before shipping.
+
+Real user feedback (Day 6)
+(fill in after the user test)
+
+What confused them:
+What they'd use it for:
+What's missing:
+Top issues fixed based on feedback:
 -
+
+
+# Month 1 Complete — Full Retrospective
+June 2026
+
+---
+
+## What I set out to do
+
+The original plan: 13 weeks, 650+ hours, three skills mastered.
+Month 1 specifically: master Claude and the Anthropic API,
+ship a working AI SaaS, be ready to build agents in July.
+
+---
+
+## What I actually built (file by file)
+
+### Week 1 — CLI Chatbot + Foundations
+- api_call/api_call.py          — multi-turn CLI chatbot, token tracking
+- api_call/api_call1.py         — single-call Haiku demo
+- api_call/api_call2.py         — 4-batch experiment script
+- api_call/test_save.py         — 7 pytest tests for /save command
+- week1-project/chatbot.py      — Week 1 capstone CLI chatbot with
+                                  streaming, error handling, SQLite,
+                                  /save /help /history /cost /quit commands
+- modules/conversation_store.py — SQLite session/message logger
+                                  with cost estimation
+
+### Week 2 — Streaming FastAPI Backend
+- week2-streaming/main.py           — FastAPI: SSE streaming, document Q&A,
+                                      prompt registry, conversation persistence
+- week2-streaming/modules/
+  api_client.py                     — production Anthropic wrapper:
+                                      complete(), stream(), complete_with_tools(),
+                                      retry + jitter + backoff
+  prompt_registry.py                — versioned prompt store, rollback
+  prompt_evaluator.py               — Haiku-as-judge eval loop
+  document_store.py                 — SQLite PDF metadata + file storage
+- week2-streaming/static/index.html — streaming chat UI, document upload,
+                                      tool indicators, cost tracker
+- scripts/run_evals.py              — prompt comparison eval runner
+
+### Week 3 — Tool Use System
+- week3-tools/                  — 8 demo/exploration scripts
+- modules/tool_assistant.py     — 5 tools, TOOLS schemas, TOOL_FUNCTIONS,
+                                  run_conversation(), extract_structured(),
+                                  _process_tool_use_blocks() (pure logic,
+                                  separable for testing)
+- modules/streaming_tool_loop.py — async multi-round SSE generator,
+                                   [TOOL_USE]/[TOOL_RESULT] events,
+                                   max_rounds guard, cumulative usage
+- tests/test_tool_assistant.py  — 54 tests including adversarial
+                                  calculate() regression suite
+- .claude/hooks/
+  check_dangerous_patterns.py   — PreToolUse hook blocking eval/exec/
+                                  compile in guarded paths
+- .claude/agents/tool-reviewer.md — read-only subagent for tool
+                                    definition review
+
+### Week 4 — MCP + Capstone
+- .mcp.json                     — GitHub MCP server config (${GITHUB_PAT})
+- modules/pricing.py            — single source of truth for token prices
+- [June capstone complete]      — document Q&A unified with tool-use path,
+                                  document library, security fixes
+
+---
+
+## How the plan changed and why
+
+### What the original Week 4 assumed
+Hooks (1 day) + Subagents (1 day) + MCP (1 day) + Capstone (3 days)
+
+### What actually happened
+Hooks and subagents were built in Week 3 Day 4 — not because 
+the plan said to, but because tool safety needed them immediately. 
+A PreToolUse hook blocking eval() was the right tool for that 
+moment. The two-Claude subagent review caught real bugs in tool 
+definitions. Pulling them forward made the capstone Week 4 
+shorter — it was mostly integration and polish, not new building.
+
+Week 4 compressed to: MCP (1 day) + Capstone audit (1 day) + 
+Gap closure (3 days) + Review + ship (2 days).
+
+### What the capstone audit found
+~70% of the capstone was already built across Weeks 2-3.
+The real gaps were:
+- /documents/{id}/chat on the old non-tool path
+- No prompt caching on the document block
+- No document_id in ConversationStore sessions
+- No document library in the frontend (uploads lost on refresh)
+- Clear-document/history mismatch
+
+None of these were part of the original "build from scratch" 
+capstone plan — they were integration and correctness gaps in 
+existing code. This is what real product work looks like: 
+more often integration than invention.
+
+### The Incompatibility 3 correction (Week 3 Day 6)
+A system review claimed ConversationStore needed urgent changes 
+to handle tool_use/tool_result blocks — framed as a bug that 
+would cause API errors. Code tracing proved the DB has no replay 
+path into live Claude calls. The finding was retracted.
+
+Lesson: don't build fixes for problems you haven't verified 
+with actual code traces. A convincing-sounding finding backed 
+by inference is not the same as a finding backed by a grep.
+
+---
+
+## The concepts I now understand from direct experience
+
+### API layer
+- messages array is manual — you build memory, Claude has none
+- system prompt shapes everything — same question, three personas,
+  three completely different answers
+- input tokens accumulate every turn — saw it go 42 → 620 in 2 turns
+- output tokens cost 5x input — most expensive line in any chatbot
+- max_tokens is a hard ceiling — saw response truncate mid-sentence
+- prompt caching — saw cache_read tokens appear from turn 2 onward
+- total_tokens doesn't exist on Usage — calculate manually
+
+### Production patterns
+- CLAUDE.md is a correction log, not documentation
+- every line earns its place: "would Claude get this wrong without it?"
+- @file references keep CLAUDE.md lean and accurate
+- Known mistakes section compounds value all summer
+
+### Tool use
+- tool loop: tool_use → execute → tool_result → continue
+- server-side vs client-side tools (web_search vs read_file)
+- eval() must never touch LLM-generated strings — AST-walking replaces it
+- structured output via forced tool_choice = no more json.loads gambling
+- exact-match tool evals vs fuzzy LLM-judge evals — different questions
+- hooks (certain, fast) vs subagents (judgment, slower) — complementary
+- streaming + tools: [TOOL_USE]/[TOOL_RESULT] bridge the silent gap
+- tool results must be error strings, never exceptions
+
+### Process
+- verify before trusting — Incompatibility 3 was wrong
+- two-Claude review catches what you're blind to every time
+- systems beat prompts: CLAUDE.md + hook + subagent + human = 
+  four layers, each catching different things
+- the DB is audit-only: confirmed via code trace, not assumption
+
+---
+
+## The numbers
+Weeks completed:     4 of 13
+
+Days completed:      28
+
+Projects shipped:    2 (Week 1 CLI chatbot, Week 4 document Q&A)
+
+Modules built:       8 importable modules in modules/
+
+Tests written:       90+ across 5 test files
+
+Real user tests:     3 (Week 2 Day 7, Week 3 Day 7, Week 4 Day 6)
+
+Review sessions:     6 (two-Claude pattern applied 6 times)
+
+Bugs caught by hook: [fill in — how many times did the hook fire?]
+
+Bugs caught by
+
+subagent review:   12 findings in the Day 5 capstone review
+
+API calls made:      [rough estimate from your Anthropic console]
+
+Approximate cost:    [check console.anthropic.com]
+
+
+The July capstone (AI research assistant that searches the web, 
+reads sources, builds a knowledge base, generates a report) is 
+a direct extension of Week 3's research_assistant.py — which 
+already has web search, file reading, and a multi-round tool 
+loop. Month 2 adds memory, RAG, multi-agent orchestration, 
+and deployment on top of that foundation.
+
+You are not starting from zero in July. You are extending 
+something that already works.
+
+---
+
+## Final commits
+
+```bash
+git add -A
+git commit -m "docs: Month 1 complete — full retrospective, bridge to Month 2"
+git tag -a month1-complete \
+  -m "Month 1 complete: Claude API, tool use, MCP, document Q&A capstone"
+git push origin main --tags
+```
+
+---
+
+## One sentence
+
+[The most important thing you learned in Month 1, in one sentence.
+Don't use any of these: "I learned", "I realized", "it's important".
+Just the thing itself.]
