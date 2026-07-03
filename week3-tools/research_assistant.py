@@ -399,6 +399,10 @@ def run_conversation(
         api_call += 1
         print(f"  [API call #{api_call}]", flush=True)
 
+        # ── 1. THINK ─────────────────────────────────────────────────────────
+        # Claude reads the full conversation history and decides what to do next.
+        # It either answers directly OR picks a tool to call (and with what input).
+        # This is the "reasoning" step — all of Claude's decision-making happens here.
         response = client.complete_with_tools(
             messages=history,
             tools=tools,
@@ -430,9 +434,19 @@ def run_conversation(
                 result_str = f"Error: unknown tool '{block.name}'"
             else:
                 print(f"  [tool] {block.name}({block.input})", flush=True)
+                # ── 2. ACT ───────────────────────────────────────────────────
+                # We actually run the tool Claude chose (e.g. calculate, read_file).
+                # This is the only moment real work happens in the outside world —
+                # math is computed, files are read, the clock is checked.
+                # Claude itself never runs code; WE run it on its behalf.
                 result_str = fn(**block.input)
                 print(f"  [result] {block.name} → {result_str!r}", flush=True)
 
+            # ── 3. OBSERVE ───────────────────────────────────────────────────
+            # We package the tool's output as a "tool_result" message so Claude
+            # can read it on the next loop iteration.
+            # This is Claude's only window into what the tool actually returned —
+            # it cannot see anything else about the outside world.
             tool_results.append({
                 "type": "tool_result",
                 "tool_use_id": block.id,
@@ -443,6 +457,11 @@ def run_conversation(
         # tool results in one user message — loop continues from here
         history.append({"role": "assistant", "content": response.content})
         history.append({"role": "user", "content": tool_results})
+        # ── 4. LOOP CONTINUES ────────────────────────────────────────────────
+        # We go back to the top of the while True loop. Claude now gets a fresh
+        # API call with the updated history (including the tool results it just
+        # observed). It will THINK again — either call another tool or give a
+        # final answer and break out of the loop via the return above.
 
 
 # ── interactive CLI ───────────────────────────────────────────────────────────
