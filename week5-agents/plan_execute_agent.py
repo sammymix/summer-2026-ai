@@ -44,6 +44,7 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(_REPO_ROOT, "week2-streaming"))
 
 from modules.api_client import APIClient, APIError  # noqa: E402
+from modules.agent_utils import parse_action        # noqa: E402
 
 # Suppress verbose SDK log lines — WARNING+ only.
 logging.basicConfig(level=logging.WARNING)
@@ -274,13 +275,6 @@ If no tool is needed (the step is a reasoning or synthesis step), just
 write your answer directly."""
 
 
-# Regex to extract tool name and argument from Claude's ACTION line.
-# Example match: ACTION: calculate("3 * 4")
-#   group(1) = "calculate"
-#   group(2) = "3 * 4"
-_ACTION_RE = re.compile(r"ACTION:\s*(\w+)\((.+)\)\s*$", re.MULTILINE | re.DOTALL)
-
-
 def execute_step(
     step: str,
     goal: str,
@@ -332,16 +326,10 @@ def execute_step(
     )
 
     # Check if Claude returned an ACTION line.
-    action_match = _ACTION_RE.search(response_text)
-    if action_match:
-        tool_name = action_match.group(1).strip()
-        raw_arg   = action_match.group(2).strip()
-        # Strip one layer of surrounding quotes so the tool gets a clean string.
-        if len(raw_arg) >= 2 and raw_arg[0] in ('"', "'") and raw_arg[0] == raw_arg[-1]:
-            tool_arg = raw_arg[1:-1]
-        else:
-            tool_arg = raw_arg
-
+    action_match = re.search(r"ACTION:\s*(\w+\(.+\))\s*$", response_text, re.MULTILINE | re.DOTALL)
+    parsed = parse_action(action_match.group(1)) if action_match else None
+    if parsed is not None:
+        tool_name, tool_arg = parsed
         fn = _TOOL_FUNCTIONS.get(tool_name)
         if fn is None:
             # Unknown tool name — return an error string so Claude (next step) can see it.

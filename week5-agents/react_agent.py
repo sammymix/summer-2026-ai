@@ -27,7 +27,6 @@ import ast
 import logging
 import operator
 import os
-import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -38,7 +37,10 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(_REPO_ROOT, "week2-streaming"))
 
 from modules.api_client import APIClient, APIError  # noqa: E402
-from modules.agent_utils import extract_tag, reflect_on_observation, check_stuck  # noqa: E402
+from modules.agent_utils import (  # noqa: E402
+    extract_tag, parse_agent_response, parse_action,
+    detect_stuck, accumulate_tokens, reflect_on_observation, check_stuck,
+)
 
 logging.basicConfig(level=logging.WARNING)
 
@@ -209,10 +211,6 @@ Rules:
 
 
 # ── response parser ───────────────────────────────────────────────────────────
-# Regex for parsing tool_name("arg") out of an <action> tag's content.
-_ACTION_CALL_RE = re.compile(r"(\w+)\((.+)\)\s*$", re.DOTALL)
-
-
 def _parse_response(text: str) -> tuple[str | None, str | None, str | None, str | None]:
     """
     Parse a ReAct XML-format response into its components.
@@ -226,25 +224,19 @@ def _parse_response(text: str) -> tuple[str | None, str | None, str | None, str 
         Format B: thought + final_answer set; tool_name/tool_arg are None.
         No XML tags found: all four are None — triggers graceful degradation.
     """
-    thought    = extract_tag(text, "thought")
-    action_raw = extract_tag(text, "action")
-    final      = extract_tag(text, "final")
+    parsed     = parse_agent_response(text)
+    thought    = parsed["thought"]
+    action_raw = parsed["action"]
+    final      = parsed["final"]
 
     # <final> wins if both tags somehow appear
     if final is not None:
         return thought, None, None, final
 
     if action_raw is not None:
-        action_match = _ACTION_CALL_RE.search(action_raw)
-        if action_match:
-            tool_name = action_match.group(1).strip()
-            raw_arg   = action_match.group(2).strip()
-            # Strip one layer of surrounding quotes so the tool receives a clean string.
-            if len(raw_arg) >= 2 and raw_arg[0] in ('"', "'") and raw_arg[0] == raw_arg[-1]:
-                tool_arg = raw_arg[1:-1]
-            else:
-                tool_arg = raw_arg
-            return thought, tool_name, tool_arg, None
+        result = parse_action(action_raw)
+        if result is not None:
+            return thought, result[0], result[1], None
 
     # No XML tags found at all
     if thought is None and action_raw is None and final is None:
@@ -281,7 +273,7 @@ def run_react_loop(goal: str, client: APIClient, haiku_client: APIClient, max_st
     # Fresh history per goal — never share state across goals.
     system   = _build_system_prompt(goal)
     history: list[dict] = [{"role": "user", "content": goal}]
-    seen_actions: set[tuple[str, str]] = set()  # (tool_name, arg) — stuck-loop detection
+    seen_actions: list[tuple[str, str]] = []    # (tool_name, arg) — stuck-loop detection
     total_in  = 0
     total_out = 0
     haiku_in  = 0
@@ -323,10 +315,10 @@ def run_react_loop(goal: str, client: APIClient, haiku_client: APIClient, max_st
         # ── Stuck-loop detection ──────────────────────────────────────────────
         # If this exact (tool, argument) pair appeared before, Claude is looping.
         # Break now instead of burning tokens on a repeated call.
-        action_key = (tool_name, tool_arg)
-        if check_stuck(seen_actions, action_key):
+        if detect_stuck(seen_actions, tool_name, tool_arg):
             print("[STUCK] Same action repeated. Stopping.")
             break
+        seen_actions.append((tool_name, tool_arg))
 
         # ── 2. ACT: we (not Claude) run the tool Claude chose ────────────────
         fn = _TOOL_FUNCTIONS.get(tool_name)
