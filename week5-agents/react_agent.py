@@ -38,6 +38,7 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(_REPO_ROOT, "week2-streaming"))
 
 from modules.api_client import APIClient, APIError  # noqa: E402
+from modules.agent_utils import extract_tag, reflect_on_observation, check_stuck  # noqa: E402
 
 logging.basicConfig(level=logging.WARNING)
 
@@ -145,7 +146,7 @@ _TOOL_FUNCTIONS: dict[str, callable] = {
 
 # ── tool reference for the system prompt ─────────────────────────────────────
 _TOOL_DOCS = """\
-Available tools — call exactly one per response using ACTION: tool_name("argument"):
+Available tools — call exactly one per response inside an <action> tag:
 
   get_current_time("America/New_York")  — current date/time in any IANA timezone
   calculate("(3 + 4) * 2")             — safe math: +, -, *, /, **, parentheses
@@ -172,47 +173,49 @@ def _build_system_prompt(goal: str) -> str:
     return f"""\
 You are a ReAct agent. Your goal: {goal}
 
-Think step by step. Use tools to gather information. When you have enough, give a FINAL answer.
+Think step by step. Use tools to gather information. When you have enough, give a final answer.
 
 {_TOOL_DOCS}
 
 Structure EVERY response as exactly one of these two formats:
 
 Format A — when you need to use a tool:
-THOUGHT: <your reasoning about what to do next>
-ACTION: <tool_name>("<argument>")
+<thought>your reasoning about what to do next</thought>
+<action>tool_name("argument")</action>
 
 Format B — when you have enough information to answer:
-THOUGHT: <your reasoning about why you have enough information>
-FINAL: <your complete answer to the original goal>
+<thought>your reasoning about why you have enough information</thought>
+<final>your complete answer to the original goal</final>
+
+Example of Format A:
+<thought>I need to know the current time in Tokyo before I can answer.</thought>
+<action>get_current_time("Asia/Tokyo")</action>
+
+Example of Format B:
+<thought>I now have the word count and can answer the question fully.</thought>
+<final>The file contains 142 words and 891 characters.</final>
 
 Rules:
-  - Always include THOUGHT before ACTION or FINAL — never skip it.
-  - One ACTION per response. Never request two tools at once.
-  - If a tool returns an error, reason about it in THOUGHT and try a different approach.
+  - Always include <thought> before <action> or <final> — never skip it.
+  - One <action> per response. Never request two tools at once.
+  - If a tool returns an error, reason about it in <thought> and try a different approach.
   - Never invent or assume tool results — only use what OBSERVATION gives you.
   - If the goal has multiple parts (e.g. "What is X, Y, and Z?"), you MUST answer
-    every part before switching to Format B. Re-read the goal in your THOUGHT to
-    verify all parts are covered before writing FINAL.
+    every part before switching to Format B. Re-read the goal in your <thought> to
+    verify all parts are covered before writing <final>.
   - When you have enough information to answer ALL parts of the goal, switch to
-    Format B and give a FINAL answer.
+    Format B and give a <final> answer.
 """
 
 
 # ── response parser ───────────────────────────────────────────────────────────
-# These patterns extract the three labelled sections from Claude's text output.
-# DOTALL on THOUGHT lets it span multiple lines before the next label appears.
-_THOUGHT_RE    = re.compile(r"THOUGHT:\s*(.+?)(?=\nACTION:|\nFINAL:|$)", re.DOTALL)
-_ACTION_RE     = re.compile(r"ACTION:\s*(\w+)\((.+)\)\s*$", re.MULTILINE | re.DOTALL)
-_FINAL_RE      = re.compile(r"FINAL:\s*(.+)", re.DOTALL)
-_SUFFICIENT_RE = re.compile(r"SUFFICIENT:\s*(yes|no)", re.IGNORECASE)
-_MISSING_RE    = re.compile(r"MISSING:\s*(.+?)(?=\nSUGGESTION:|$)", re.DOTALL)
-_SUGGESTION_RE = re.compile(r"SUGGESTION:\s*(.+)", re.DOTALL)
+# Regex for parsing tool_name("arg") out of an <action> tag's content.
+_ACTION_CALL_RE = re.compile(r"(\w+)\((.+)\)\s*$", re.DOTALL)
 
 
 def _parse_response(text: str) -> tuple[str | None, str | None, str | None, str | None]:
     """
-    Parse a ReAct-format response into its labelled components.
+    Parse a ReAct XML-format response into its components.
 
     Args:
         text: Raw text returned by Claude.
@@ -221,88 +224,33 @@ def _parse_response(text: str) -> tuple[str | None, str | None, str | None, str 
         (thought, tool_name, tool_arg, final_answer)
         Format A: thought + tool_name + tool_arg set; final_answer is None.
         Format B: thought + final_answer set; tool_name/tool_arg are None.
-        Unparseable: all four are None — triggers graceful degradation.
+        No XML tags found: all four are None — triggers graceful degradation.
     """
-    thought_match = _THOUGHT_RE.search(text)
-    thought = thought_match.group(1).strip() if thought_match else None
+    thought    = extract_tag(text, "thought")
+    action_raw = extract_tag(text, "action")
+    final      = extract_tag(text, "final")
 
-    # Check FINAL first — if both labels somehow appear, FINAL wins
-    final_match = _FINAL_RE.search(text)
-    if final_match:
-        return thought, None, None, final_match.group(1).strip()
+    # <final> wins if both tags somehow appear
+    if final is not None:
+        return thought, None, None, final
 
-    action_match = _ACTION_RE.search(text)
-    if action_match:
-        tool_name = action_match.group(1).strip()
-        raw_arg   = action_match.group(2).strip()
-        # Strip one layer of surrounding quotes so the tool receives a clean string.
-        # Claude will almost always quote the argument; this handles both ' and ".
-        if len(raw_arg) >= 2 and raw_arg[0] in ('"', "'") and raw_arg[0] == raw_arg[-1]:
-            tool_arg = raw_arg[1:-1]
-        else:
-            tool_arg = raw_arg
-        return thought, tool_name, tool_arg, None
+    if action_raw is not None:
+        action_match = _ACTION_CALL_RE.search(action_raw)
+        if action_match:
+            tool_name = action_match.group(1).strip()
+            raw_arg   = action_match.group(2).strip()
+            # Strip one layer of surrounding quotes so the tool receives a clean string.
+            if len(raw_arg) >= 2 and raw_arg[0] in ('"', "'") and raw_arg[0] == raw_arg[-1]:
+                tool_arg = raw_arg[1:-1]
+            else:
+                tool_arg = raw_arg
+            return thought, tool_name, tool_arg, None
 
-    return None, None, None, None
+    # No XML tags found at all
+    if thought is None and action_raw is None and final is None:
+        return None, None, None, None
 
-
-# ── reflection step ───────────────────────────────────────────────────────────
-def reflect_on_observation(
-    goal: str,
-    step_num: int,
-    action_taken: str,
-    observation: str,
-    steps_remaining: int,
-    haiku_client: APIClient,
-) -> tuple[str, str, str, dict]:
-    """
-    Evaluate an observation via a cheap Haiku call before deciding the next action.
-
-    Args:
-        goal: The user's original goal.
-        step_num: Current loop step number (for context).
-        action_taken: The ACTION string that produced this observation.
-        observation: The tool result to evaluate.
-        steps_remaining: How many steps are left before max_steps is hit.
-        haiku_client: Initialised APIClient using the Haiku model.
-
-    Returns:
-        (sufficient, missing, suggestion, usage)
-        sufficient: 'yes' or 'no'
-        missing: what is missing, or 'nothing'
-        suggestion: revised next action, or 'continue with plan'
-        usage: raw usage dict from the API call
-    """
-    prompt = (
-        f"Goal: {goal}\n"
-        f"Action taken: {action_taken}\n"
-        f"Observation: {observation}\n"
-        f"Steps remaining: {steps_remaining}\n"
-        "\n"
-        "Evaluate this observation:\n"
-        "1. Does it fully answer what the action was meant to find?\n"
-        "2. Is anything missing or unclear?\n"
-        "3. Should the next step change based on what was found?\n"
-        "\n"
-        "Reply with:\n"
-        "SUFFICIENT: <yes/no>\n"
-        "MISSING: <what's missing, or 'nothing'>\n"
-        "SUGGESTION: <revised next action if needed, or 'continue with plan'>"
-    )
-    text, usage = haiku_client.complete(
-        system="You are a concise evaluator. Follow the output format exactly.",
-        messages=[{"role": "user", "content": prompt}],
-        max_tokens=256,
-    )
-    sufficient_match = _SUFFICIENT_RE.search(text)
-    missing_match    = _MISSING_RE.search(text)
-    suggestion_match = _SUGGESTION_RE.search(text)
-
-    sufficient = sufficient_match.group(1).lower() if sufficient_match else "yes"
-    missing    = missing_match.group(1).strip()    if missing_match    else "nothing"
-    suggestion = suggestion_match.group(1).strip() if suggestion_match else "continue with plan"
-
-    return sufficient, missing, suggestion, usage
+    return thought, None, None, None
 
 
 # ── ReAct loop ────────────────────────────────────────────────────────────────
@@ -357,7 +305,7 @@ def run_react_loop(goal: str, client: APIClient, haiku_client: APIClient, max_st
         # Rather than crashing, treat the raw response as a FINAL answer.
         # This keeps the CLI usable even if Claude drifts from the format.
         if thought is None and tool_name is None and final_answer is None:
-            print("THOUGHT: (response did not match expected format — treating as final)")
+            print("[PARSE] No XML tags found, treating as direct answer")
             print(f"FINAL: {response_text.strip()}")
             break
 
@@ -376,10 +324,9 @@ def run_react_loop(goal: str, client: APIClient, haiku_client: APIClient, max_st
         # If this exact (tool, argument) pair appeared before, Claude is looping.
         # Break now instead of burning tokens on a repeated call.
         action_key = (tool_name, tool_arg)
-        if action_key in seen_actions:
+        if check_stuck(seen_actions, action_key):
             print("[STUCK] Same action repeated. Stopping.")
             break
-        seen_actions.add(action_key)
 
         # ── 2. ACT: we (not Claude) run the tool Claude chose ────────────────
         fn = _TOOL_FUNCTIONS.get(tool_name)
