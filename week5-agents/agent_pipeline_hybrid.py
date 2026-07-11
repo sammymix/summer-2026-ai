@@ -33,7 +33,9 @@ sys.path.insert(0, os.path.join(_REPO_ROOT, "week2-streaming"))
 sys.path.insert(0, _WEEK5_DIR)
 
 from modules.api_client import APIClient, APIError  # noqa: E402
-from modules.agent_utils import extract_tag, reflect_on_observation, check_stuck  # noqa: E402
+from modules.agent_utils import (  # noqa: E402
+    extract_tag, parse_agent_response, reflect_on_observation, check_stuck,
+)
 from pipeline import DocumentPipeline, PipelineStageError  # noqa: E402
 
 logger = logging.getLogger(__name__)
@@ -392,8 +394,6 @@ Rules:
 
 # ── argument parser (multi-arg aware) ────────────────────────────────────────
 
-_ACTION_CALL_RE = re.compile(r"(\w+)\((.+)\)\s*$", re.DOTALL)
-
 def _parse_args(raw_args: str) -> tuple:
     """
     Parse a raw argument string into a tuple of Python values.
@@ -433,15 +433,16 @@ def _parse_response(
         Format B: thought + final_answer set; tool_name/tool_args are None.
         No XML tags found: all four are None.
     """
-    thought    = extract_tag(text, "thought")
-    action_raw = extract_tag(text, "action")
-    final      = extract_tag(text, "final")
+    parsed     = parse_agent_response(text)
+    thought    = parsed["thought"]
+    action_raw = parsed["action"]
+    final      = parsed["final"]
 
     if final is not None:
         return thought, None, None, final
 
     if action_raw is not None:
-        action_match = _ACTION_CALL_RE.search(action_raw)
+        action_match = re.search(r"(\w+)\((.+)\)\s*$", action_raw, re.DOTALL)
         if action_match:
             tool_name = action_match.group(1).strip()
             raw_args  = action_match.group(2).strip()

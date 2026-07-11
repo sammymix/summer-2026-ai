@@ -26,6 +26,26 @@ pip freeze > requirements.txt
 ## Project structure
 See @docs/architecture.md
 
+## Project structure (Week 5 additions)
+modules/agent_utils.py — shared agent utilities:
+  extract_tag(), parse_agent_response(), parse_action(),
+  detect_stuck(), accumulate_tokens(), format_token_summary()
+  Import from here — do not redefine in individual agent files.
+
+week5-agents/          — agent pattern implementations
+  react_agent.py       — ReAct loop with XML tags, stuck detection,
+                         human-in-the-loop, Reflexion
+  plan_execute_agent.py — two-phase: plan then execute
+  self_consistency.py  — N runs, majority voting, Haiku judge
+  tree_of_thoughts.py  — generate approaches, evaluate, execute best
+  pipeline.py          — sequential stages with validation and retry
+  agent_pipeline_hybrid.py — agent orchestrates pipelines as tools
+  prompts/             — system prompt versions (v1 baseline, v2 production)
+  agent_prompt_eval.py — eval framework for agent system prompts
+  WEEK6_SPEC.md        — spec for Week 6 memory systems
+
+tests/test_agent_utils.py — 20+ tests for modules/agent_utils.py
+
 ## Workflow for adding any new tool
 1. Write tool definition + function
 2. PreToolUse hook runs automatically (blocks eval/exec/compile)
@@ -54,6 +74,24 @@ See @docs/architecture.md
 - Add jitter to backoff — prevents thundering herd
 - Prompt caching: system must be a list of content blocks with
   cache_control, not a plain string
+
+## Known mistakes (Week 5 additions)
+- history = [] must be INSIDE the goal loop, not at module level —
+  history shared across goals causes context bleed (Day 1 bug)
+- extract_tag() must use re.DOTALL — without it, multiline 
+  tag content is not matched
+- parse_action() must handle both single and double quotes —
+  Claude uses either depending on the argument content
+- detect_stuck() checks (tool, arg) pairs — same tool with 
+  different args is NOT stuck, don't over-trigger
+- accumulate_tokens() must use getattr() for cache token fields —
+  they're not always present on the Usage object
+- XML tags are more robust than THOUGHT:/ACTION: prefix format —
+  always use XML tags for agent output format contracts
+- Reflexion calls should use Haiku not Sonnet — reflection 
+  runs on every step, cost compounds quickly
+- Self-consistency is expensive: N runs = N× cost. Only use 
+  for high-stakes discrete answers, not for all agent tasks
 
 ### Streaming / SSE
 - SSE format: f"data: {token}\n\n" — double newline required
