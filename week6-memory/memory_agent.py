@@ -19,6 +19,7 @@ Run from repo root:
 import logging
 import os
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -37,6 +38,8 @@ from modules.agent_utils import (                        # noqa: E402
     detect_stuck, reflect_on_observation,
 )
 from memory_store import MemoryStore                     # noqa: E402
+from episode_store import EpisodeStore                   # noqa: E402
+from episode_extractor import EpisodeExtractor           # noqa: E402
 import react_agent as _react                            # noqa: E402
 
 logging.basicConfig(level=logging.WARNING)
@@ -81,6 +84,7 @@ class MemoryAgent:
         model: str = "claude-sonnet-4-5",
         max_steps: int = 8,
         auto_save_threshold: float = 0.3,
+        episode_store: EpisodeStore | None = None,
     ) -> None:
         """
         Initialise the memory-augmented ReAct agent.
@@ -91,11 +95,17 @@ class MemoryAgent:
             max_steps:           Hard ceiling on loop iterations.
             auto_save_threshold: Reserved similarity threshold (0–1) for
                                  future deduplication logic.
+            episode_store:       Optional EpisodeStore for cross-session
+                                 episodic memory. If provided, past runs are
+                                 injected into the system prompt and each
+                                 completed run is saved as an episode.
         """
         self.memory_store = memory_store
         self.model = model
         self.max_steps = max_steps
         self.auto_save_threshold = auto_save_threshold
+        self._episode_store = episode_store
+        self._episode_extractor = EpisodeExtractor() if episode_store is not None else None
 
         self._client = APIClient(model=model)
         self._haiku_client = APIClient(model=_HAIKU_MODEL)
@@ -131,6 +141,26 @@ class MemoryAgent:
             return ""
         formatted = self.memory_store.format_for_prompt(relevant)
         return f"\n\nRelevant context from memory:\n{formatted}"
+
+    # ── episode context injection ─────────────────────────────────────────────
+
+    def _inject_episode_context(self, goal: str) -> str:
+        """
+        Search episodic memory for past runs similar to the current goal.
+
+        Args:
+            goal: The user's current question or task.
+
+        Returns:
+            Formatted string for system prompt injection, or "" if no episode
+            store is configured or no similar past runs exist.
+        """
+        if self._episode_store is None:
+            return ""
+        episodes = self._episode_store.search_episodes(goal, k=2)
+        if not episodes:
+            return ""
+        return self._episode_store.format_episodes_for_prompt(episodes)
 
     # ── auto-save observation ─────────────────────────────────────────────────
 
@@ -259,21 +289,34 @@ Rules:
             print("[SKIP] Empty goal — nothing to do.")
             return ""
 
-        # 1. Prime the system prompt with relevant memories.
-        memory_context = self._inject_memory_context(goal)
+        # 1. Prime the system prompt with episodic and semantic memory.
+        memory_context  = self._inject_memory_context(goal)
+        episode_context = self._inject_episode_context(goal)
+
+        if episode_context:
+            print("[EPISODE] Injecting context from past similar runs.")
         if memory_context:
             print("[MEMORY] Injecting relevant context from long-term memory.")
 
-        system = self._build_system_prompt(goal, memory_context)
+        # Build base prompt without embedded memory context, then append both
+        # context blocks in a consistent order.
+        system = self._build_system_prompt(goal, "")
+        if episode_context:
+            system += f"\n\nPast relevant runs:\n{episode_context}"
+        if memory_context:
+            system += f"\n\nRelevant facts from memory:\n{memory_context}"
 
         # Fresh history per goal — never share state across goals.
         history: list[dict] = [{"role": "user", "content": goal}]
         seen_actions: list[tuple[str, str]] = []
-        total_in  = 0
-        total_out = 0
-        haiku_in  = 0
-        haiku_out = 0
-        final_answer = ""
+        total_in    = 0
+        total_out   = 0
+        haiku_in    = 0
+        haiku_out   = 0
+        final_answer       = ""
+        all_observations:  list[str] = []
+        all_tools_used:    list[str] = []
+        start_time         = time.time()
 
         for step in range(1, self.max_steps + 1):
             print(f"\n--- Step {step} ---")
@@ -320,6 +363,8 @@ Rules:
 
             # ── OBSERVE ──────────────────────────────────────────────────────
             print(f"OBSERVATION: {observation}")
+            all_observations.append(observation)
+            all_tools_used.append(tool_name)
 
             # ── REFLECT ──────────────────────────────────────────────────────
             action_str = f'{tool_name}("{tool_arg}")'
@@ -357,6 +402,27 @@ Rules:
         else:
             print(f"\n[MAX STEPS] Reached {self.max_steps} steps without a FINAL answer.")
 
+        duration     = time.time() - start_time
+        total_tokens = total_in + total_out + haiku_in + haiku_out
+        success      = bool(final_answer)
+
+        if self._episode_store is not None and self._episode_extractor is not None:
+            try:
+                episode = self._episode_extractor.create_episode(
+                    goal=goal,
+                    observations=all_observations,
+                    tools_used=all_tools_used,
+                    final_answer=final_answer,
+                    steps_taken=step,
+                    duration_seconds=duration,
+                    total_tokens=total_tokens,
+                    success=success,
+                )
+                self._episode_store.save_episode(episode)
+                print(f"[EPISODE SAVED] {episode.episode_id[:8]}...")
+            except Exception as exc:
+                logger.warning("Episode save failed: %s", exc)
+
         print(
             f"\n[TOKENS] Sonnet — input={total_in}  output={total_out}"
             f"  total={total_in + total_out}"
@@ -372,13 +438,16 @@ Rules:
 
 def main() -> None:
     """Run the interactive memory-augmented ReAct agent CLI."""
-    persist_dir = str(_REPO_ROOT / "data" / "memory")
-    memory_store = MemoryStore(persist_directory=persist_dir)
-    agent = MemoryAgent(memory_store=memory_store)
+    persist_dir   = str(_REPO_ROOT / "data" / "memory")
+    episodes_dir  = str(_REPO_ROOT / "data" / "episodes")
+    memory_store  = MemoryStore(persist_directory=persist_dir)
+    episode_store = EpisodeStore(persist_directory=episodes_dir)
+    agent = MemoryAgent(memory_store=memory_store, episode_store=episode_store)
 
     print("Memory ReAct Agent")
     print("Tools: get_current_time, calculate, read_file, word_count, remember, recall")
-    print(f"Memory: {memory_store.count()} memories loaded from {persist_dir}")
+    print(f"Memory:   {memory_store.count()} memories loaded from {persist_dir}")
+    print(f"Episodes: {episode_store._collection.count()} episodes loaded from {episodes_dir}")
     print("Type 'quit' to exit.\n")
 
     while True:

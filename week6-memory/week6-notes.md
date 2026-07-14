@@ -87,3 +87,76 @@ What threshold would you use?
 
 ### What's still missing
 Even with memory, what does the agent still forget or get wrong?
+
+## End of Day Checkpoint
+✅ memory_agent.py built with remember() and recall() tools
+✅ Memory injection into system prompt at session start
+✅ Auto-save using Haiku to filter observations worth keeping
+✅ Two-session test: session 2 answered without re-reading file
+✅ Process restart test: memory survived Python process end
+✅ tests/test_memory_agent.py — all passing
+✅ Full test suite green
+✅ Notes written with actual session test results
+
+## The mental model for today
+Without memory:   agent knows only what's in the current context window
+With memory:      agent knows what's in context + what it saved before
+
+The three memory mechanisms:
+  Injection:  "here's what I know that might be relevant" (passive)
+  recall():   "let me check what I know about X" (active lookup)
+  remember(): "I should save this for later" (active writing)
+
+The agent is now a participant in its own memory system —
+not just executing steps, but deciding what's worth keeping.
+
+This is the difference between a calculator and an assistant.
+
+## Week 6, Day 3 — Episodic Memory: Learning from Past Runs 
+### Run comparison
+Run 1 steps: ___  time: ___s
+Run 2 steps: ___  time: ___s  (was the file re-read? yes/no)
+Run 3 steps: ___  time: ___s  (did it know the timezone? yes/no)
+
+### Episode quality
+Key facts extracted from run 1:
+  [paste what Haiku extracted]
+Were they accurate and reusable? yes/no
+
+### Staleness reasoning
+Did the agent ever comment on episode age?
+At what point would the agent be wrong to trust an episode?
+
+### The improvement pattern
+Without episodic memory: every run starts from scratch
+With episodic memory: [describe what actually changed in runs 2-3]
+
+### What's still not working
+[any cases where episodes didn't help or gave wrong context]
+
+### End of Day Checkpoint
+✅ episode_store.py — save, search, get_recent, format_for_prompt
+✅ episode_extractor.py — Haiku key fact extraction, Episode creation
+✅ memory_agent.py updated — episode injection + episode saving
+✅ episodic_test.py ran — run 2 took fewer steps than run 1
+✅ run 3 knew timezone without re-reading file
+✅ tests/test_episode_store.py — passing
+✅ tests/test_episode_extractor.py — passing
+✅ Full test suite green
+✅ Notes written with actual step count comparison
+
+## The mental model for today
+Day 1: memories are stored facts (WHAT)
+Day 2: agent actively saves and retrieves facts (WHO saves WHAT)
+Day 3: agent remembers HOW it solved things (WHAT + HOW + WHEN)
+
+Episodic memory makes agents learn from experience:
+  "I solved this type of goal in 3 steps last time.
+   I know the answer already. Let me verify quickly."
+
+vs semantic memory alone:
+  "I know this fact: America/Chicago is the timezone."
+  (but doesn't know it was discovered in a 4-step research run)
+
+Together they give the agent both knowledge AND experience.
+That's what makes it an assistant rather than just a smart tool.
