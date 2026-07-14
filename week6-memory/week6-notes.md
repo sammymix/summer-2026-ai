@@ -1,4 +1,4 @@
-## Week 6, Day 1 — Vector Store Setup
+## Week 6,Week 6, Day 1 — Memory Systems: Vector Databases and Embeddings
 
 ### Installation
 chromadb: ___
@@ -61,3 +61,29 @@ Query text → same model → query vector
 Key insight: "what am I building?" and "document Q&A SaaS"
 are semantically similar even with zero shared words.
 That's the power of embeddings over keyword search.
+
+## Week 6, Day 2 — Memory-Augmented ReAct Agent
+
+### Persistence test results
+Memory count in new Python process: ___
+Did agent answer from memory without tools? yes/no
+
+### Auto-save quality
+How many observations were auto-saved in session 1? ___
+Were they good saves? (reusable facts vs noise?)
+Example of a good save: ___
+Example of a skipped observation (correctly skipped): ___
+
+### recall() vs injected context
+When did the agent use recall() as a tool mid-reasoning?
+When did injected context at the start suffice?
+Which approach worked better?
+
+### Similarity threshold tuning
+_inject_memory_context filters results with similarity > 0.15
+Was this threshold too high (missed relevant memories)?
+Too low (injected irrelevant noise)?
+What threshold would you use?
+
+### What's still missing
+Even with memory, what does the agent still forget or get wrong?
