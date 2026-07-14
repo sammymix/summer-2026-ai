@@ -92,6 +92,10 @@ tests/test_agent_utils.py — 20+ tests for modules/agent_utils.py
   runs on every step, cost compounds quickly
 - Self-consistency is expensive: N runs = N× cost. Only use 
   for high-stakes discrete answers, not for all agent tasks
+  - Directory names with hyphens (week6-memory, week5-agents) 
+  cannot be used directly in Python import statements — 
+  use sys.path.insert(0, path_to_directory) then import 
+  the module directly by filename without the directory prefix
 
 ### Streaming / SSE
 - SSE format: f"data: {token}\n\n" — double newline required
@@ -151,3 +155,22 @@ tests/test_agent_utils.py — 20+ tests for modules/agent_utils.py
 - DocumentStore has no _migrate() yet — any schema change requires
   db deletion until this is added
 ```
+
+## Project structure (Week 6 additions)
+week6-memory/memory_store.py — MemoryStore class:
+  save(), search(), delete(), clear(), count(), 
+  format_for_prompt(). Uses Chroma (local) + 
+  sentence-transformers (all-MiniLM-L6-v2, local, free).
+  Persists to data/memory/ by default.
+
+## Known mistakes (Week 6)
+- Chroma PersistentClient requires an absolute path or a 
+  path that resolves correctly from wherever Python runs —
+  use Path(__file__).parent.parent / "data/memory" not 
+  a relative string
+- sentence-transformers downloads the model on first use —
+  mock SentenceTransformer in tests to avoid network calls
+- search() returns distance not similarity — lower is better.
+  Similarity = 1 - distance for cosine metric.
+- Chroma upserts by ID — calling save() twice with the same
+  ID overwrites the first entry silently
