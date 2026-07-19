@@ -16,6 +16,11 @@ from embeddings import get_embedding_model
 
 logger = logging.getLogger(__name__)
 
+
+class MemoryInitError(RuntimeError):
+    """Raised when the store fails to initialise its ChromaDB backend."""
+
+
 _CONFIDENCE_ORDER = {"high": 0, "medium": 1, "low": 2}
 
 
@@ -61,7 +66,13 @@ class FactStore:
         abs_dir = str(Path(persist_directory).resolve())
         Path(abs_dir).mkdir(parents=True, exist_ok=True)
 
-        self._client = chromadb.PersistentClient(path=abs_dir)
+        try:
+            self._client = chromadb.PersistentClient(path=abs_dir)
+        except Exception as exc:
+            logger.error("FactStore failed to init ChromaDB at '%s': %s", abs_dir, exc)
+            raise MemoryInitError(
+                f"FactStore could not open ChromaDB at '{abs_dir}': {exc}"
+            ) from exc
         self._embedder = get_embedding_model(embedding_model)
         self._collection = self._client.get_or_create_collection(
             name="semantic_facts",
@@ -100,7 +111,7 @@ class FactStore:
         if exact_existing:
             old_fact = exact_existing[0]
             old_meta = self._metadata_from_fact(old_fact)
-            old_meta["superseded"] = True
+            old_meta["superseded"] = 1
             old_meta["superseded_by"] = fact.fact_id
             self._collection.update(
                 ids=[old_fact.fact_id],
@@ -117,7 +128,7 @@ class FactStore:
         embedding = self._embedder.encode(embedding_text)
 
         metadata = self._metadata_from_fact(fact)
-        metadata["superseded"] = False
+        metadata["superseded"] = 0
         metadata["superseded_by"] = ""
 
         self._collection.upsert(
@@ -164,7 +175,7 @@ class FactStore:
                 "$and": [
                     {"entity": {"$eq": entity}},
                     {"attribute": {"$eq": attribute}},
-                    {"superseded": {"$eq": False}},
+                    {"superseded": {"$eq": 0}},
                 ]
             },
             include=["metadatas"],
@@ -182,10 +193,24 @@ class FactStore:
         fuzzy_raw = self._collection.query(
             query_embeddings=[embedding.tolist()],
             n_results=n,
-            where={"superseded": {"$eq": False}},
+            where={"superseded": {"$eq": 0}},
         )
         fuzzy_ids = fuzzy_raw.get("ids", [[]])[0]
         fuzzy_metas = fuzzy_raw.get("metadatas", [[]])[0]
+
+        # Fallback: ChromaDB HNSW silently returns 0 results for very small
+        # collections. Fall back to a full get() scan filtered by superseded=0.
+        if not fuzzy_ids and self._collection.count() > 0:
+            fallback = self._collection.get(
+                where={"superseded": {"$eq": 0}},
+                include=["metadatas"],
+            )
+            fuzzy_ids = fallback.get("ids", [])
+            fuzzy_metas = fallback.get("metadatas", [])
+            logger.debug(
+                "search_by_entity_attribute() HNSW returned 0; fell back to get() (%d items)",
+                len(fuzzy_ids),
+            )
 
         fuzzy_facts: list[Fact] = [
             self._fact_from_metadata(meta)
@@ -221,11 +246,11 @@ class FactStore:
             where = {
                 "$and": [
                     {"entity": {"$eq": entity_filter}},
-                    {"superseded": {"$eq": False}},
+                    {"superseded": {"$eq": 0}},
                 ]
             }
         else:
-            where = {"superseded": {"$eq": False}}
+            where = {"superseded": {"$eq": 0}}
 
         embedding = self._embedder.encode(query)
         n = min(k * 2, self._collection.count())
@@ -277,11 +302,11 @@ class FactStore:
             where = {
                 "$and": [
                     {"entity": {"$eq": entity}},
-                    {"superseded": {"$eq": False}},
+                    {"superseded": {"$eq": 0}},
                 ]
             }
         else:
-            where = {"superseded": {"$eq": False}}
+            where = {"superseded": {"$eq": 0}}
 
         raw = self._collection.get(where=where, include=["metadatas"])
         facts = [self._fact_from_metadata(meta) for meta in raw.get("metadatas", [])]

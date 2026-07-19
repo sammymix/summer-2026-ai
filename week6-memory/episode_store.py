@@ -17,6 +17,10 @@ from embeddings import get_embedding_model
 logger = logging.getLogger(__name__)
 
 
+class MemoryInitError(RuntimeError):
+    """Raised when the store fails to initialise its ChromaDB backend."""
+
+
 @dataclass
 class Episode:
     """Structured record of a single agent run."""
@@ -59,7 +63,13 @@ class EpisodeStore:
         abs_dir = str(Path(persist_directory).resolve())
         Path(abs_dir).mkdir(parents=True, exist_ok=True)
 
-        self._client = chromadb.PersistentClient(path=abs_dir)
+        try:
+            self._client = chromadb.PersistentClient(path=abs_dir)
+        except Exception as exc:
+            logger.error("EpisodeStore failed to init ChromaDB at '%s': %s", abs_dir, exc)
+            raise MemoryInitError(
+                f"EpisodeStore could not open ChromaDB at '{abs_dir}': {exc}"
+            ) from exc
         self._embedder = get_embedding_model(embedding_model)
         self._collection = self._client.get_or_create_collection(
             name="episodes",
@@ -160,6 +170,19 @@ class EpisodeStore:
         ids = raw.get("ids", [[]])[0]
         metadatas = raw.get("metadatas", [[]])[0]
         distances = raw.get("distances", [[]])[0]
+
+        # Fallback: ChromaDB HNSW silently returns 0 results for very small
+        # collections (index not yet built). get() is a metadata scan and
+        # always works. Fall back to it so episodes are never lost.
+        if not ids and self._collection.count() > 0:
+            fallback = self._collection.get(include=["metadatas"])
+            metadatas = fallback.get("metadatas", [])
+            ids = fallback.get("ids", [])
+            distances = [0.5] * len(ids)   # neutral; recency sort handles ordering
+            logger.debug(
+                "search_episodes() HNSW returned 0; fell back to get() (%d items)",
+                len(ids),
+            )
 
         now = datetime.now(tz=timezone.utc)
         candidates: list[tuple[Episode, float]] = []  # (episode, distance)

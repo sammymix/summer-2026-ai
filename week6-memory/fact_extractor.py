@@ -22,40 +22,44 @@ from fact_store import Fact, FactStore              # noqa: E402
 
 logger = logging.getLogger(__name__)
 
-_SYSTEM = "You extract structured facts from text as typed entity-attribute-value triples."
+_SYSTEM = "You are a fact extraction engine."
 
 _PROMPT_TEMPLATE = """\
-Extract structured facts from this text as typed triples.
-Return ONLY raw JSON. No markdown. No code fences. No backticks. Start your response with [ and end with ].
+Extract EVERY entity-attribute-value triple from the text below. \
+Be exhaustive — extract ALL of them, not just the most important ones.
 
-Each object must have exactly these keys:
-entity: the person, project, or concept this fact is about
-attribute: the property or characteristic
-value: the actual value
-confidence: 'high' if stated explicitly, 'medium' if implied,
-            'low' if inferred
+For each sentence or clause that states something about an entity, \
+extract a triple. When in doubt, extract it.
 
-Rules:
-- Only extract facts that are clearly stated or strongly implied
-- entity and attribute should be lowercase, no spaces \
-(use underscores): 'tech_stack', 'latest_version'
-- Skip procedural facts ('I called this tool')
-- Skip ephemeral facts (current time, today's date)
-- Skip facts that are too specific to be reusable
+Return ONLY a raw JSON array. No code fences. No backticks. \
+Start with [ and end with ].
 
-Text: {text}
+Each object must have exactly:
+  entity: lowercase, underscores for spaces
+  attribute: lowercase, underscores for spaces
+  value: the actual value as stated in the text
+  confidence: 'high' if stated explicitly, 'medium' if implied
 
-Example input: 'Samuel is building a SaaS in Python using FastAPI'
-Example output: [
-  {{"entity": "samuel", "attribute": "language", \
-"value": "Python", "confidence": "high"}},
-  {{"entity": "samuel", "attribute": "framework", \
-"value": "FastAPI", "confidence": "high"}},
-  {{"entity": "samuel", "attribute": "product_type", \
-"value": "SaaS", "confidence": "high"}}
+Examples — for this text:
+'Project: Summer 2026 AI Learning. Status: Week 3. \
+Team timezone: America/Chicago. Action items: 3 tasks pending.'
+
+Extract ALL of these:
+[
+  {{"entity": "project", "attribute": "name", \
+"value": "Summer 2026 AI Learning", "confidence": "high"}},
+  {{"entity": "project", "attribute": "status", \
+"value": "Week 3", "confidence": "high"}},
+  {{"entity": "team", "attribute": "timezone", \
+"value": "America/Chicago", "confidence": "high"}},
+  {{"entity": "project", "attribute": "pending_action_items", \
+"value": "3", "confidence": "high"}}
 ]
 
-Output format: [{{"entity": "x", "attribute": "y", "value": "z", "confidence": "high"}}]"""
+Do not skip facts. Do not summarize. Extract everything.
+
+Text to extract from:
+{text}"""
 
 _REQUIRED_KEYS = {"entity", "attribute", "value", "confidence"}
 _VALID_CONFIDENCE = {"high", "medium", "low"}
@@ -109,7 +113,7 @@ class FactExtractor:
             raw_text, usage = self._client.complete(
                 system=_SYSTEM,
                 messages=[{"role": "user", "content": prompt}],
-                max_tokens=512,
+                max_tokens=1024,
                 use_cache=False,
             )
             logger.debug(
@@ -121,8 +125,17 @@ class FactExtractor:
             logger.warning("extract_facts() API call failed (%s) — returning []", exc)
             return []
 
+        # Strip markdown code fences — Haiku sometimes wraps JSON in ```json...```
+        # despite explicit instructions not to.
+        cleaned = raw_text.strip()
+        if cleaned.startswith("```"):
+            cleaned = cleaned.lstrip("`")
+            if cleaned.startswith("json"):
+                cleaned = cleaned[4:]
+            cleaned = cleaned.rsplit("```", 1)[0].strip()
+
         try:
-            parsed = json.loads(raw_text.strip())
+            parsed = json.loads(cleaned)
         except json.JSONDecodeError as exc:
             logger.warning(
                 "extract_facts() JSON parse failed (%s) — raw=%r — returning []",

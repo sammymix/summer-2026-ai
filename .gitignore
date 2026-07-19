@@ -17,3 +17,10 @@ __pycache__/
 # Database files
 *.db
 data/
+data/memory/
+data/episodes/
+data/facts/
+data/memory_*/
+data/episodic_*/
+data/verify_*/
+data/full_test_*/

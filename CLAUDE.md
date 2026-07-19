@@ -174,3 +174,54 @@ week6-memory/memory_store.py — MemoryStore class:
   Similarity = 1 - distance for cosine metric.
 - Chroma upserts by ID — calling save() twice with the same
   ID overwrites the first entry silently
+- Chroma metadata does not reliably preserve Python bools —
+  store boolean flags as integers (0/1) and filter with
+  {"$eq": 0} / {"$eq": 1}, never {"$eq": False} / {"$eq": True}
+
+## Project structure (Week 6 additions)
+week6-memory/
+  embeddings.py          — shared SentenceTransformer model 
+                           (get_embedding_model() — loads once)
+  memory_store.py        — text chunk storage (Chroma + embeddings)
+  episode_store.py       — run history storage (Episode dataclass)
+  fact_store.py          — typed fact storage with superseding
+  fact_extractor.py      — Haiku → structured Fact objects
+  episode_extractor.py   — Haiku → key facts + Episode creation
+  memory_agent.py        — MemoryAgent: remember/recall/lookup_fact 
+                           tools, auto-save, cross-session injection
+  knowledge_query.py     — CLI for inspecting the knowledge base
+  stack_verification.py  — end-to-end stack verification script
+
+tests/
+  test_memory_store.py
+  test_episode_store.py
+  test_episode_extractor.py
+  test_fact_store.py
+  test_fact_extractor.py
+  test_memory_agent.py
+
+Data directories (gitignored):
+  data/memory/    — MemoryStore Chroma DB
+  data/episodes/  — EpisodeStore Chroma DB
+  data/facts/     — FactStore Chroma DB
+
+## Known mistakes (Week 6)
+- All Haiku JSON prompts must say "Return ONLY raw JSON, 
+  no code fences, no backticks, start with { or [" —
+  Haiku consistently wraps JSON in markdown fences without this
+- Fact extraction returns fewer facts than expected when the 
+  input text is long — Haiku summarizes instead of extracting 
+  all facts. Fix: chunk long observations before extracting,
+  or increase the example count in the prompt
+- SentenceTransformer loads per-instance without embeddings.py —
+  always use get_embedding_model() from embeddings.py
+- Chroma search() returns distance not similarity — 
+  lower distance = more similar (0.0 = identical)
+- EpisodeStore must serialize Episode to text for embedding:
+  "Goal: X. Outcome: Y. Key facts: Z" — not raw JSON
+  (JSON makes poor embedding input)
+- Memory injection budget: cap combined injection at ~2000 tokens
+  to avoid crowding out the actual conversation
+- ANONYMIZED_TELEMETRY and CHROMA_TELEMETRY env vars must be
+  set before importing chromadb — set at top of every script
+  or in ~/.zshrc

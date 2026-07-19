@@ -49,6 +49,10 @@ logger = logging.getLogger(__name__)
 
 _HAIKU_MODEL = "claude-haiku-4-5-20251001"
 
+# Max chars of memory/episode context injected into the system prompt.
+# Episodes get priority; memory fills the remainder.
+_MAX_INJECTION_CHARS = 2000
+
 
 # ── memory tool implementations ───────────────────────────────────────────────
 
@@ -153,42 +157,40 @@ class MemoryAgent:
 
     # ── memory context injection ──────────────────────────────────────────────
 
-    def _inject_memory_context(self, goal: str) -> str:
+    def _inject_fact_context(self, goal: str) -> str:
         """
-        Search structured facts and semantic memory for context relevant to goal.
-
-        Facts (if a FactStore is configured) are prepended before semantic
-        memories so the most precise, structured information appears first.
+        Return formatted structured facts relevant to goal.
 
         Args:
             goal: The user's current question or task.
 
         Returns:
-            Formatted string for system prompt injection, or "" if nothing
-            relevant is found.
+            Formatted fact string (no header), or "" if no fact store or no hits.
         """
-        sections: list[str] = []
-
-        if self._fact_store is not None:
-            facts = self._fact_store.search_facts(goal, k=5)
-            if facts:
-                sections.append(
-                    "Known facts:\n"
-                    + self._fact_store.format_facts_for_prompt(facts)
-                )
-
-        if self.memory_store.count() > 0:
-            results = self.memory_store.search(goal, k=3)
-            relevant = [r for r in results if (1 - r["distance"]) > 0.15]
-            if relevant:
-                sections.append(
-                    "Relevant context from memory:\n"
-                    + self.memory_store.format_for_prompt(relevant)
-                )
-
-        if not sections:
+        if self._fact_store is None:
             return ""
-        return "\n\n" + "\n\n".join(sections)
+        facts = self._fact_store.search_facts(goal, k=5)
+        if not facts:
+            return ""
+        return self._fact_store.format_facts_for_prompt(facts)
+
+    def _inject_memory_context(self, goal: str) -> str:
+        """
+        Return formatted semantic (text) memories relevant to goal.
+
+        Args:
+            goal: The user's current question or task.
+
+        Returns:
+            Formatted memory string (no header), or "" if no relevant memories.
+        """
+        if self.memory_store.count() == 0:
+            return ""
+        results = self.memory_store.search(goal, k=3)
+        relevant = [r for r in results if (1 - r["distance"]) > 0.15]
+        if not relevant:
+            return ""
+        return "Relevant context from memory:\n" + self.memory_store.format_for_prompt(relevant)
 
     # ── episode context injection ─────────────────────────────────────────────
 
@@ -339,22 +341,41 @@ Rules:
             print("[SKIP] Empty goal — nothing to do.")
             return ""
 
-        # 1. Prime the system prompt with episodic and semantic memory.
-        memory_context  = self._inject_memory_context(goal)
+        # 1. Build context blocks. Priority: facts > episodes > text memories.
+        fact_context    = self._inject_fact_context(goal)
         episode_context = self._inject_episode_context(goal)
+        text_context    = self._inject_memory_context(goal)
 
+        # Enforce injection budget — truncate lowest-priority blocks first.
+        _NOTICE = "\n[Memory context truncated — showing most relevant]"
+
+        def _alloc(text: str, budget: int) -> tuple[str, int]:
+            """Consume up to budget chars; append notice and zero budget if over."""
+            if not text:
+                return text, budget
+            if len(text) <= budget:
+                return text, budget - len(text)
+            return text[:budget] + _NOTICE, 0
+
+        fact_context,    remaining = _alloc(fact_context,    _MAX_INJECTION_CHARS)
+        episode_context, remaining = _alloc(episode_context, remaining)
+        text_context,    _         = _alloc(text_context,    remaining)
+
+        if fact_context:
+            print("[MEMORY] Injecting structured facts from fact store.")
         if episode_context:
             print("[EPISODE] Injecting context from past similar runs.")
-        if memory_context:
-            print("[MEMORY] Injecting relevant context from long-term memory.")
+        if text_context:
+            print("[MEMORY] Injecting relevant context from text memory.")
 
-        # Build base prompt without embedded memory context, then append both
-        # context blocks in a consistent order.
+        # Build system prompt and append each context block with a header.
         system = self._build_system_prompt(goal, "")
+        if fact_context:
+            system += f"\n\nKnown facts:\n{fact_context}"
         if episode_context:
             system += f"\n\nPast relevant runs:\n{episode_context}"
-        if memory_context:
-            system += f"\n\nRelevant facts from memory:\n{memory_context}"
+        if text_context:
+            system += f"\n\nRelevant context from memory:\n{text_context}"
 
         # Fresh history per goal — never share state across goals.
         history: list[dict] = [{"role": "user", "content": goal}]

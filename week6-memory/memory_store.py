@@ -15,6 +15,10 @@ from embeddings import get_embedding_model
 logger = logging.getLogger(__name__)
 
 
+class MemoryInitError(RuntimeError):
+    """Raised when the store fails to initialise its ChromaDB backend."""
+
+
 class MemoryStore:
     """
     Persistent vector memory store backed by ChromaDB and sentence-transformers.
@@ -39,7 +43,13 @@ class MemoryStore:
         """
         Path(persist_directory).mkdir(parents=True, exist_ok=True)
 
-        self._client = chromadb.PersistentClient(path=persist_directory)
+        try:
+            self._client = chromadb.PersistentClient(path=persist_directory)
+        except Exception as exc:
+            logger.error("MemoryStore failed to init ChromaDB at '%s': %s", persist_directory, exc)
+            raise MemoryInitError(
+                f"MemoryStore could not open ChromaDB at '{persist_directory}': {exc}"
+            ) from exc
         self._embedder = get_embedding_model(embedding_model)
         self._collection = self._client.get_or_create_collection(
             name=collection_name,
