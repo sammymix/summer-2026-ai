@@ -40,6 +40,8 @@ from modules.agent_utils import (                        # noqa: E402
 from memory_store import MemoryStore                     # noqa: E402
 from episode_store import EpisodeStore                   # noqa: E402
 from episode_extractor import EpisodeExtractor           # noqa: E402
+from fact_store import FactStore                         # noqa: E402
+from fact_extractor import FactExtractor                 # noqa: E402
 import react_agent as _react                            # noqa: E402
 
 logging.basicConfig(level=logging.WARNING)
@@ -67,6 +69,15 @@ def recall(query: str, memory_store: MemoryStore) -> str:
     return memory_store.format_for_prompt(results)
 
 
+def lookup_fact(entity: str, attribute: str, fact_store: FactStore) -> str:
+    """Look up a specific structured fact about an entity."""
+    facts = fact_store.search_by_entity_attribute(entity, attribute)
+    if not facts:
+        return f"No fact found for {entity}.{attribute}"
+    f = facts[0]
+    return f"{entity}.{attribute} = {f.value} [confidence: {f.confidence}]"
+
+
 # ── MemoryAgent ───────────────────────────────────────────────────────────────
 
 class MemoryAgent:
@@ -85,6 +96,8 @@ class MemoryAgent:
         max_steps: int = 8,
         auto_save_threshold: float = 0.3,
         episode_store: EpisodeStore | None = None,
+        fact_store: FactStore | None = None,
+        fact_extractor: FactExtractor | None = None,
     ) -> None:
         """
         Initialise the memory-augmented ReAct agent.
@@ -99,6 +112,13 @@ class MemoryAgent:
                                  episodic memory. If provided, past runs are
                                  injected into the system prompt and each
                                  completed run is saved as an episode.
+            fact_store:          Optional FactStore for structured
+                                 entity-attribute-value facts. If provided,
+                                 facts are extracted from each observation and
+                                 injected into the system prompt.
+            fact_extractor:      Optional FactExtractor. Created automatically
+                                 with default settings if fact_store is provided
+                                 and this is omitted.
         """
         self.memory_store = memory_store
         self.model = model
@@ -106,6 +126,12 @@ class MemoryAgent:
         self.auto_save_threshold = auto_save_threshold
         self._episode_store = episode_store
         self._episode_extractor = EpisodeExtractor() if episode_store is not None else None
+        self._fact_store = fact_store
+        self._fact_extractor = (
+            fact_extractor if fact_extractor is not None
+            else FactExtractor() if fact_store is not None
+            else None
+        )
 
         self._client = APIClient(model=model)
         self._haiku_client = APIClient(model=_HAIKU_MODEL)
@@ -118,29 +144,51 @@ class MemoryAgent:
             "word_count":       _react.word_count,
             "remember": lambda fact:  remember(fact,  self.memory_store),
             "recall":   lambda query: recall(query, self.memory_store),
+            "lookup_fact": lambda arg: (
+                lookup_fact(*arg.split(".", 1), self._fact_store)
+                if self._fact_store is not None
+                else "Error: no fact store configured"
+            ),
         }
 
     # ── memory context injection ──────────────────────────────────────────────
 
     def _inject_memory_context(self, goal: str) -> str:
         """
-        Search memory for context relevant to the current goal.
+        Search structured facts and semantic memory for context relevant to goal.
+
+        Facts (if a FactStore is configured) are prepended before semantic
+        memories so the most precise, structured information appears first.
 
         Args:
             goal: The user's current question or task.
 
         Returns:
-            Formatted string for system prompt injection, or "" if no memories
-            pass the relevance threshold (similarity > 0.15).
+            Formatted string for system prompt injection, or "" if nothing
+            relevant is found.
         """
-        if self.memory_store.count() == 0:
+        sections: list[str] = []
+
+        if self._fact_store is not None:
+            facts = self._fact_store.search_facts(goal, k=5)
+            if facts:
+                sections.append(
+                    "Known facts:\n"
+                    + self._fact_store.format_facts_for_prompt(facts)
+                )
+
+        if self.memory_store.count() > 0:
+            results = self.memory_store.search(goal, k=3)
+            relevant = [r for r in results if (1 - r["distance"]) > 0.15]
+            if relevant:
+                sections.append(
+                    "Relevant context from memory:\n"
+                    + self.memory_store.format_for_prompt(relevant)
+                )
+
+        if not sections:
             return ""
-        results = self.memory_store.search(goal, k=3)
-        relevant = [r for r in results if (1 - r["distance"]) > 0.15]
-        if not relevant:
-            return ""
-        formatted = self.memory_store.format_for_prompt(relevant)
-        return f"\n\nRelevant context from memory:\n{formatted}"
+        return "\n\n" + "\n\n".join(sections)
 
     # ── episode context injection ─────────────────────────────────────────────
 
@@ -218,6 +266,8 @@ Think step by step. Use tools to gather information. When you have enough, give 
 Memory tools:
   remember("Paris is the capital of France") — save a fact to long-term memory
   recall("capital of France")                — search memory for relevant facts
+  lookup_fact("samuel.timezone")             — look up a specific attribute of an
+                                               entity (format: "entity.attribute")
 
 Before using external tools, check if you already know the answer with recall().
 Use remember() when you discover facts worth keeping across sessions.
@@ -366,6 +416,19 @@ Rules:
             all_observations.append(observation)
             all_tools_used.append(tool_name)
 
+            # Extract structured facts from non-trivial tool observations.
+            if (
+                self._fact_store is not None
+                and self._fact_extractor is not None
+                and tool_name not in ("remember", "recall", "lookup_fact")
+                and observation.strip()
+            ):
+                self._fact_extractor.extract_and_save(
+                    observation,
+                    self._fact_store,
+                    source=f"step_{step}",
+                )
+
             # ── REFLECT ──────────────────────────────────────────────────────
             action_str = f'{tool_name}("{tool_arg}")'
             sufficient, missing, suggestion, reflect_usage = reflect_on_observation(
@@ -440,14 +503,21 @@ def main() -> None:
     """Run the interactive memory-augmented ReAct agent CLI."""
     persist_dir   = str(_REPO_ROOT / "data" / "memory")
     episodes_dir  = str(_REPO_ROOT / "data" / "episodes")
+    facts_dir     = str(_REPO_ROOT / "data" / "facts")
     memory_store  = MemoryStore(persist_directory=persist_dir)
     episode_store = EpisodeStore(persist_directory=episodes_dir)
-    agent = MemoryAgent(memory_store=memory_store, episode_store=episode_store)
+    fact_store    = FactStore(persist_directory=facts_dir)
+    agent = MemoryAgent(
+        memory_store=memory_store,
+        episode_store=episode_store,
+        fact_store=fact_store,
+    )
 
     print("Memory ReAct Agent")
-    print("Tools: get_current_time, calculate, read_file, word_count, remember, recall")
+    print("Tools: get_current_time, calculate, read_file, word_count, remember, recall, lookup_fact")
     print(f"Memory:   {memory_store.count()} memories loaded from {persist_dir}")
     print(f"Episodes: {episode_store._collection.count()} episodes loaded from {episodes_dir}")
+    print(f"Facts:    {fact_store._collection.count()} facts loaded from {facts_dir}")
     print("Type 'quit' to exit.\n")
 
     while True:

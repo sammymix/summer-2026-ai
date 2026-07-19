@@ -43,7 +43,7 @@ def _mock_embedder(dim: int = 8) -> MagicMock:
 
 @pytest.fixture
 def store(tmp_path):
-    with patch("memory_store.SentenceTransformer", return_value=_mock_embedder()):
+    with patch("memory_store.get_embedding_model", return_value=_mock_embedder()):
         yield MemoryStore(
             collection_name="test",
             persist_directory=str(tmp_path / "chroma"),
@@ -78,7 +78,7 @@ def test_search_results_sorted_by_distance(store):
 
 
 def test_search_empty_collection_returns_empty_list(tmp_path):
-    with patch("memory_store.SentenceTransformer", return_value=_mock_embedder()):
+    with patch("memory_store.get_embedding_model", return_value=_mock_embedder()):
         empty = MemoryStore(
             collection_name="empty",
             persist_directory=str(tmp_path / "empty"),
@@ -159,11 +159,11 @@ def test_persistence_across_instances(tmp_path):
     # Same embedder instance — same text always encodes to the same vector
     embedder = _mock_embedder()
 
-    with patch("memory_store.SentenceTransformer", return_value=embedder):
+    with patch("memory_store.get_embedding_model", return_value=embedder):
         store1 = MemoryStore(collection_name="persist_test", persist_directory=chroma_dir)
         mem_id = store1.save("the quick brown fox")
 
-    with patch("memory_store.SentenceTransformer", return_value=embedder):
+    with patch("memory_store.get_embedding_model", return_value=embedder):
         store2 = MemoryStore(collection_name="persist_test", persist_directory=chroma_dir)
         results = store2.search("quick brown fox", k=1)
 

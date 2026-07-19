@@ -77,7 +77,7 @@ def _make_episode(
 
 @pytest.fixture
 def store(tmp_path):
-    with patch("episode_store.SentenceTransformer", return_value=_mock_embedder()):
+    with patch("episode_store.get_embedding_model", return_value=_mock_embedder()):
         yield EpisodeStore(persist_directory=str(tmp_path / "episodes"))
 
 
@@ -269,11 +269,11 @@ def test_persistence_across_instances(tmp_path):
     embedder = _mock_embedder()
     ep = _make_episode(episode_id="persist-test-id", goal="persistent research goal")
 
-    with patch("episode_store.SentenceTransformer", return_value=embedder):
+    with patch("episode_store.get_embedding_model", return_value=embedder):
         store1 = EpisodeStore(persist_directory=chroma_dir)
         store1.save_episode(ep)
 
-    with patch("episode_store.SentenceTransformer", return_value=embedder):
+    with patch("episode_store.get_embedding_model", return_value=embedder):
         store2 = EpisodeStore(persist_directory=chroma_dir)
         results = store2.search_episodes("persistent research goal", k=1)
 

@@ -160,3 +160,67 @@ vs semantic memory alone:
 
 Together they give the agent both knowledge AND experience.
 That's what makes it an assistant rather than just a smart tool.
+
+## Week 6, Day 4 — Semantic Memory: Structured Fact Extraction
+### Fact extraction quality
+Facts extracted from project_notes.txt:
+  [paste what Haiku extracted]
+Were they accurate? yes/no
+Any false positives (wrong extractions)?
+
+### Conflict resolution test
+Did any fact get superseded during testing?
+Which entity.attribute was overwritten?
+
+### lookup_fact vs recall()
+When did the agent use lookup_fact?
+When did it use recall() instead?
+Is the distinction clear in the tool descriptions?
+
+### Knowledge query tool
+Most useful command:
+Facts stored after two runs: ___
+Entities discovered: ___
+
+### The three memory layers together
+Layer 1 (text chunks):  best for ___
+Layer 2 (episodes):     best for ___
+Layer 3 (typed facts):  best for ___
+
+### What's still missing before the Week 6 capstone
+
+### End of Day Checkpoint
+✅ fact_store.py — typed fact storage with superseding
+✅ fact_extractor.py — Haiku extraction to Fact objects
+✅ MemoryAgent updated — lookup_fact tool + fact extraction per step
+✅ knowledge_query.py — CLI for inspecting the knowledge base
+✅ full_memory_test.py — all three layers working together
+✅ Run 2 used lookup_fact instead of re-reading the file
+✅ tests/test_fact_store.py + test_fact_extractor.py passing
+✅ Full test suite green
+✅ Notes with actual extraction quality assessment
+
+### The mental model for today
+Three memory layers, three different questions they answer:
+
+Text chunks (Day 1-2):
+  "Tell me anything relevant to Python releases"
+  → fuzzy, broad, good for context injection
+
+Episodes (Day 3):
+  "Have I solved a goal like this before? How?"
+  → structured run history, good for planning
+
+Typed facts (today):
+  "What is Samuel's timezone?"
+  → precise attribute lookup, good for specific queries
+
+Together:
+  Start of session: inject episodes + facts for context
+  During session: recall() for fuzzy, lookup_fact() for precise
+  End of session: extract facts + save episode
+
+The agent now has three distinct memory mechanisms,
+each optimized for a different type of question.
+
+## Week 6, Day 5 — System Review + Pre-Capstone Audit

@@ -73,10 +73,11 @@ class EpisodeExtractor:
             f"Goal: {goal}\n"
             f"Observations: {observations_formatted}\n"
             f"Final answer: {final_answer}\n\n"
-            "Return ONLY a JSON array of strings. No explanation.\n"
-            "No code fences. Start with [.\n"
+            "Return ONLY raw JSON. No markdown. No code fences. No backticks. "
+            "Start your response with [ and end with ].\n"
             'Example: ["Python 3.14.6 released June 2026", '
-            '"Official release notes at python.org/downloads"]\n\n'
+            '"Official release notes at python.org/downloads"]\n'
+            'Output format: ["fact one", "fact two"]\n\n'
             "Only include facts, not process notes.\n"
             "Exclude: file paths, calculation steps, error messages."
         )

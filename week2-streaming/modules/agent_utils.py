@@ -231,7 +231,10 @@ Reply with a JSON object containing exactly these keys:
   sufficient: "yes" or "no"
   missing: "" if sufficient, otherwise one sentence describing what is still needed
   suggestion: "" if sufficient, otherwise a concrete suggestion for the agent's next action
-Reply with ONLY valid JSON. No explanation outside the JSON."""
+Reply with ONLY valid JSON. No explanation outside the JSON.
+Return ONLY raw JSON. No markdown. No code fences.
+Start with { and end with }.
+Format: {"sufficient": "yes", "reason": "..."}"""
 
 
 def reflect_on_observation(

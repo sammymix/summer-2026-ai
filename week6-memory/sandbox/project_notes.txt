@@ -1,0 +1,14 @@
+Project: Phoenix Dashboard
+Team timezone: America/Chicago (CST/CDT)
+Framework: FastAPI + React
+Status: Active development
+
+Action items:
+1. Migrate auth middleware to comply with new compliance requirements
+2. Add rate limiting to the /chat endpoint
+3. Write integration tests for the document pipeline
+
+Notes:
+- Mobile team is cutting a release branch on 2026-07-24
+- All non-critical merges are frozen after that date
+- Backend lead: Samuel Jean Lys

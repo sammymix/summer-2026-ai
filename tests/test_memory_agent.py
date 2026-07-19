@@ -70,9 +70,9 @@ def _make_agent(
 
 class TestMemoryAgentInit:
     def test_tool_list_has_six_entries(self):
-        """MemoryAgent._tool_functions must contain exactly 6 tools."""
+        """MemoryAgent._tool_functions must contain exactly 7 tools."""
         agent, *_ = _make_agent()
-        assert len(agent._tool_functions) == 6
+        assert len(agent._tool_functions) == 7
 
     def test_tool_list_contains_four_react_tools(self):
         """The four inherited react_agent tools must be present."""
