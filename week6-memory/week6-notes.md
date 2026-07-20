@@ -657,3 +657,78 @@ Auto-processes:
 Injection at session start:
   Layer 3 facts + Layer 2 episodes + Layer 1 memories
   Combined, capped at ~2000 tokens
+
+  ## Week 6 Retrospective
+
+### What I built
+Day 1: MemoryStore — Chroma + sentence-transformers, persistence
+Day 2: MemoryAgent — remember/recall tools, auto-save, cross-session
+Day 3: EpisodeStore — run history, format_episodes_for_prompt
+Day 4: FactStore + FactExtractor — typed facts, superseding, lookup_fact
+Day 5: System review — fixed 4 real bugs found by cold audit
+Day 6: PersonalAssistant capstone — full three-layer memory, commands
+
+### Demonstration results
+
+Session 1:
+  Facts stored after session: ___
+  Timezone question — used read_file? yes/no
+  
+Session 2:
+  "What am I building?" — used tools? yes/no
+  Answer: ___
+  "What timezone?" — used read_file? yes/no
+  
+Session 3:
+  /stats showed: ___ facts, ___ memories, ___ episodes
+
+### The measurable improvement
+Session 1 tool calls for timezone question: ___
+Session 2 tool calls for timezone question: ___
+Improvement: ___
+
+### What the three memory layers each contributed
+MemoryStore (text chunks): best for ___
+EpisodeStore (run history): best for ___
+FactStore (typed facts):   best for ___
+
+### Bugs that required the most debugging
+1. [the hardest one to find]
+2. [the second hardest]
+
+### What I'd do differently
+[honest reflection on the week's architecture decisions]
+
+### What Week 7 (RAG) changes
+Week 6: remember specific facts from conversations
+Week 7: retrieve relevant chunks from large document sets
+The difference: ___
+
+### End of Day Checkpoint
+✅ assistant.py built with all commands working
+✅ Session 1 stored 5+ facts
+✅ Session 2 answered "what am I building?" without tools
+✅ Session 2 answered timezone question without read_file
+✅ Session 3 /stats showed growing knowledge base
+✅ /forget removes facts correctly
+✅ tests/test_personal_assistant.py — all passing
+✅ Full test suite green
+✅ Week 6 retrospective written with actual session data
+✅ week6-capstone tag pushed
+
+### What Week 6 built
+Started: stateless agent that forgets everything between runs
+
+Ended: PersonalAssistant with:
+  - Text memory: semantic search over saved observations
+  - Episodic memory: "I solved this before in N steps"
+  - Typed facts: precise entity.attribute lookups
+  - Cross-session persistence: Chroma survives process restart
+  - User-controlled: /remember, /forget, /clear commands
+  - Observable: /memory shows exactly what it knows
+  - Demonstrably improving: session 2 uses fewer tool calls
+
+The agent is now an assistant — it builds knowledge 
+over time and uses that knowledge to serve you better.
+That's the core of every production AI assistant, 
+from Claude to Siri to whatever comes next.

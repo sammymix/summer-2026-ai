@@ -1,0 +1,17 @@
+# Document Q&A Project Notes
+
+Project: Summer 2026 AI Learning — Document Q&A SaaS
+Language: Python 3.11
+Framework: FastAPI + Anthropic SDK
+
+Team timezone: America/Chicago
+
+## Action items
+1. Add streaming support to the /chat endpoint
+2. Implement document chunking for large PDFs
+3. Write integration tests for ConversationStore
+
+## Architecture notes
+- Backend: FastAPI with SSE streaming
+- Storage: SQLite for conversations, ChromaDB for embeddings
+- Model: claude-sonnet-4-5 for generation, claude-haiku-4-5 for eval scoring
