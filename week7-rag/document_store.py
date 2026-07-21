@@ -450,3 +450,21 @@ class RAGDocumentStore:
         """
         self._collection.delete(where={"document_id": {"$eq": document_id}})
         logger.info("delete_document: removed all chunks for %r", document_id)
+
+    def clear(self) -> None:
+        """Delete all chunks from the collection."""
+        self._collection.delete(where={"document_id": {"$ne": ""}})
+        logger.info("clear: removed all documents from collection")
+
+    def add_document(self, text: str, source: str) -> str:
+        """
+        Convenience wrapper around ingest_text() with a source name.
+
+        Args:
+            text: Raw document text.
+            source: Human-readable source name (e.g. filename).
+
+        Returns:
+            The document_id assigned by ingest_text().
+        """
+        return self.ingest_text(text, document_name=source)

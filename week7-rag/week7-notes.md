@@ -506,3 +506,273 @@ Stop when:
   - max_retrieval_steps reached (prevent infinite loops)
   - No new relevant results (same chunks retrieved again)
   - Accumulated context exceeds budget
+
+## Week 7, Day 4 — Agentic RAG
+
+### Multi-hop question results
+Q: "What embedding model does this project use and how many dimensions?"
+
+Basic RAG answer: "all-MiniLM-L6-v2, 384-dimensional embeddings" — both pieces
+  of info happened to land in the top-5 chunks on this small corpus.
+  Complete? yes — but lucky: the model name is in project_tech_stack.txt and the
+  dimension count is in ai_concepts.txt. A larger corpus would split these apart.
+
+Agentic RAG answer: "all-MiniLM-L6-v2 produces 384-dimensional embeddings" with
+  citations to both source documents.
+  Queries used: ["embedding model dimensions", "vector embedding configuration",
+                 "text embedding model used"]
+  Steps taken: 1 (SUFFICIENT on first eval)
+  Complete? yes
+
+### Query decomposition quality
+For the 2-hop question, what queries did Sonnet generate?
+  Query 1: "embedding model dimensions"
+  Query 2: "vector embedding configuration"
+  Query 3: "text embedding model used"
+Were they good? yes — better than what you'd have written. The raw question asks
+  about "this project" which is vague as a keyword; Sonnet stripped the meta-reference
+  and generated three distinct angles (dimensions, config, model-name) that together
+  ensure both facts are retrieved even if they live in separate chunks. A human would
+  likely just submit the original question and hope for the best.
+
+### Sufficiency evaluation accuracy
+Did Haiku correctly identify when context was insufficient?
+Example: step=1, said sufficient=True because all three initial queries together
+  retrieved chunks from both project_tech_stack.txt (model name) and ai_concepts.txt
+  (384 dimensions) — no gap remained.
+Was it right? yes — the answer was complete and cited both sources correctly.
+
+### Cost comparison
+Basic RAG (1 retrieval, 1 generation):  585 tokens (input=450, output=135, Sonnet)
+Agentic RAG (3 retrievals, 1 eval, 1 generation): ~1475 tokens
+  plan call (Sonnet):  input=97,  output=19  → 116 tokens
+  eval call (Haiku):   input=610, output=32  → 642 tokens
+  gen  call (Sonnet):  input=567, output=150 → 717 tokens
+Overhead: ~2.5x in token volume; ~1.6x in dollars (Haiku eval is cheap)
+
+### When agentic RAG earns its cost
+- Questions where the model name and a technical detail (e.g. dimension count) live
+  in different documents: basic RAG finds one or the other depending on which chunk
+  ranks higher; agentic RAG fires targeted queries for each fact.
+- Questions about relationships between documents: "What does X use and what does Y
+  say about X?" requires at least two distinct retrieval passes.
+- Questions with ambiguous natural-language phrasing: Sonnet's query decomposition
+  replaces the vague question with precise keyword-style queries that match sparser
+  technical documents better.
+- On this small 4-document corpus basic RAG still wins by luck — the real payoff
+  appears when the corpus grows past ~50 documents and top-5 retrieval can no longer
+  capture both halves of a multi-hop answer in a single shot.
+
+### Stopping condition that fired most often
+SUFFICIENT — fired on every test question after the initial multi-query retrieval
+  round. Haiku consistently judged the context complete once the 3 planned queries
+  retrieved chunks from both relevant documents. MAX_STEPS never fired in practice;
+  QUERY_ALREADY_TRIED fired in tests (unit test mocks the evaluator to suggest the
+  initial query again). NO_SUGGESTION never fired in live runs.
+
+### What still can't be answered well
+- Questions requiring temporal reasoning not encoded in metadata (e.g. "Which week
+  introduced semantic chunking vs. agentic RAG?") — no document ordering info.
+- Questions where the answer requires aggregation across chunks (e.g. "How many
+  total tests are in the test suite?") — generation reads context but doesn't sum;
+  Claude guesses instead of saying "I can't count across documents."
+- Questions with numbers that span multiple similar values in different chunks
+  (e.g. "What chunk size was the sweet spot?") — context may contain 256/512/768/1024
+  and generation sometimes conflates them.
+- Implicit cross-document questions with no shared keywords: if the link between two
+  facts is semantic but not lexical, neither BM25 nor vector search surfaces both
+  sides reliably.
+
+git add week7-rag/agentic_rag.py week7-rag/week7-notes.md tests/test_agentic_rag.py week7-rag/documents/project_tech_stack.txt
+git commit -m "feat(week7): agentic RAG — query decomposition, iterative retrieval, sufficiency evaluation"
+
+End of Day Checkpoint
+✅ agentic_rag.py built — query decomposition, iterative search,
+   sufficiency evaluation, reformulation loop
+✅ Multi-hop question (embedding model + dimensions) answered correctly
+✅ Basic RAG comparison shows measurable quality difference
+✅ Grounding preserved — "revenue" question answered honestly
+✅ All stopping conditions tested
+✅ tests/test_agentic_rag.py passing
+✅ Full test suite green
+✅ Notes with actual step counts and token comparison
+
+The mental model for today
+Basic RAG:     one query → retrieve → generate
+               assumes the user's question IS the retrieval query
+               works for simple, single-document questions
+
+Agentic RAG:   question → plan queries → retrieve → evaluate
+                                              ↑          ↓
+                              answer ← generate  ← sufficient?
+                                                     ↓ no
+                                              reformulate → retrieve
+               
+               works for multi-hop questions, precise term lookups,
+               questions that require connecting information across documents
+
+The cost:  2-4x more tokens and latency than basic RAG
+The gain:  answers questions basic RAG fundamentally cannot
+
+The right tool:
+  Simple factual questions → basic RAG (faster, cheaper)
+  Multi-hop, cross-document → agentic RAG (slower, better)
+  High-stakes, must be complete → agentic RAG with re-ranking
+
+Week 7, Day 4 — Agentic RAG: Full Summary                                                   
+                                                                                              
+  ---                                                                                         
+  What was built
+                                                                                              
+  week7-rag/agentic_rag.py — AgenticRAG class with three stages:
+                                                                                              
+  ┌────────────────────┬────────┬─────────────────────────────────────────────────────────┐   
+  │       Stage        │ Model  │                          Role                           │   
+  ├────────────────────┼────────┼─────────────────────────────────────────────────────────┤   
+  │ Query planner      │ Sonnet │ Decomposes the question into 1–3 distinct search        │
+  │                    │        │ queries (JSON array)                                    │
+  ├────────────────────┼────────┼─────────────────────────────────────────────────────────┤   
+  │ Sufficiency        │ Haiku  │ After each retrieval round: sufficient? If not, suggest │
+  │ evaluator          │        │  next query                                             │   
+  ├────────────────────┼────────┼─────────────────────────────────────────────────────────┤
+  │ Answer generator   │ Sonnet │ Final cited answer from all deduplicated chunks         │   
+  └────────────────────┴────────┴─────────────────────────────────────────────────────────┘   
+   
+  Plus deduplicate() — deduplicates chunks by chunk_id before generation (prevents the same   
+  chunk from being counted/cited twice when multiple queries hit it).
+                                                                                              
+  tests/test_agentic_rag.py — 15 unit tests, all mocked (no API calls):                       
+  - TestDeduplicate — 4 tests for the dedup helper
+  - TestQuery — 6 tests: planner is called first, one search per planned query, all four      
+  stopping conditions                                                                   
+  - TestEvaluateSufficiency — 3 tests: JSON parse failure, API error, valid response          
+  - TestGenerateAnswer — dedup applied before format_context                        
+  - TestVerbose — verbose=False produces zero stdout                                          
+                                                                                              
+  ---                                                                                         
+  The pipeline in detail                                                                      
+                                                                                              
+  question        
+    → Sonnet: "give me 1-3 search queries as JSON array"
+    → execute all initial queries (parallel retrieval)                                        
+    → loop up to max_retrieval_steps:                                                         
+        Haiku: "is this context sufficient? suggest next query if not"                        
+        if sufficient → break                                                                 
+        if no suggestion → break
+        if suggested query already tried → break                                              
+        else → search(suggested_query), add chunks, continue
+    → Sonnet: generate final answer from deduplicated chunks                                  
+                                                                                              
+  ---                                                                                         
+  Actual measurements (multi-hop question)                                                    
+                                          
+  Q: "What embedding model does this project use and how many dimensions?"
+                                                                                              
+  This is a 2-source question — the model name lives in project_tech_stack.txt, the dimension 
+  count lives in ai_concepts.txt.                                                             
+                                                                                              
+  Basic RAG result:
+  - 1 search, top-5 chunks, 1 generation call
+  - Answer: correct (both facts happened to land in top-5 on this small corpus)               
+  - Tokens: 585 (input=450, output=135, Sonnet only)                           
+                                                                                              
+  Agentic RAG result:                                                                         
+  - Sonnet generated 3 queries: "embedding model dimensions", "vector embedding               
+  configuration", "text embedding model used"                                                 
+  - 3 searches → 9 unique chunks retrieved   
+  - Haiku eval step 1: SUFFICIENT (both documents covered, no gap)                            
+  - Answer: correct, cited both project_tech_stack.txt and ai_concepts.txt                    
+  - Tokens: ~1475                                                                             
+                                                                                              
+  plan call  (Sonnet):  97 in + 19 out  = 116 tokens                                          
+  eval call  (Haiku):  610 in + 32 out  = 642 tokens                                          
+  gen  call  (Sonnet): 567 in + 150 out = 717 tokens
+                                                                                              
+  Overhead: ~2.5× tokens, ~1.6× dollars (Haiku is ~10× cheaper than Sonnet, so the eval adds  
+  little in dollar cost).                                                                     
+                                                                                              
+  ---             
+  What the query decomposition actually did
+                                                                                              
+  The raw question contains "this project" — vague as a keyword. Sonnet replaced it with three
+   precise, angle-specific queries:                                                           
+                  
+  - "embedding model dimensions" → targets the dimension fact directly                        
+  - "vector embedding configuration" → catches config-style documentation
+  - "text embedding model used" → catches the model-name fact in project_tech_stack.txt       
+                                                                                              
+  This is better than submitting the original question because each query is tuned to a       
+  different vocabulary that might exist in different documents. A single query for the full   
+  question would dilute signal between the two facts.                                         
+                  
+  ---
+  Stopping conditions
+                                                                                              
+  ┌─────────────────────┬──────────────────────────────────────────┬──────────────────────┐
+  │      Condition      │              When it fires               │  Fired in practice?  │   
+  ├─────────────────────┼──────────────────────────────────────────┼──────────────────────┤
+  │ SUFFICIENT          │ Haiku says context is complete           │ Yes — every live     │   
+  │                     │                                          │ run, step 1          │
+  ├─────────────────────┼──────────────────────────────────────────┼──────────────────────┤   
+  │ MAX_STEPS           │ retrieval_steps reaches                  │ No (corpus too       │   
+  │                     │ max_retrieval_steps                      │ small)               │   
+  ├─────────────────────┼──────────────────────────────────────────┼──────────────────────┤   
+  │ QUERY_ALREADY_TRIED │ Haiku's suggestion is in all_queries     │ Only in unit tests   │
+  ├─────────────────────┼──────────────────────────────────────────┼──────────────────────┤   
+  │ NO_SUGGESTION       │ Haiku returns suggested_query: "" while  │ No                   │
+  │                     │ sufficient=False                         │                      │   
+  └─────────────────────┴──────────────────────────────────────────┴──────────────────────┘
+                                                                                              
+  SUFFICIENT dominates because the multi-query initial retrieval round already saturates the  
+  small 4-document corpus. MAX_STEPS would fire on larger, harder corpora where context stays
+  incomplete.                                                                                 
+                  
+  ---
+  When agentic RAG earns its cost
+                                                                                              
+  ┌──────────────────────────────────────────┬──────────────┬─────────────────────────────┐
+  │                 Scenario                 │  Basic RAG   │         Agentic RAG         │   
+  ├──────────────────────────────────────────┼──────────────┼─────────────────────────────┤
+  │ Multi-source fact (name in doc A, detail │ Correct by   │ Correct by design           │
+  │  in doc B), small corpus                 │ luck         │                             │
+  ├──────────────────────────────────────────┼──────────────┼─────────────────────────────┤   
+  │ Multi-source fact, large corpus (50+     │ Misses one   │ Fires targeted queries for  │
+  │ docs)                                    │ half         │ each                        │   
+  ├──────────────────────────────────────────┼──────────────┼─────────────────────────────┤
+  │ Ambiguous natural-language question      │ Submits      │ Decomposes into             │   
+  │                                          │ verbatim     │ keyword-precise queries     │   
+  ├──────────────────────────────────────────┼──────────────┼─────────────────────────────┤
+  │ Simple single-fact question              │ Correct,     │ Correct, 2.5× more          │   
+  │                                          │ cheap        │ expensive                   │   
+  └──────────────────────────────────────────┴──────────────┴─────────────────────────────┘
+                                                                                              
+  The break-even point is corpus size. On these 4 documents basic RAG gets lucky. Once the    
+  corpus grows to the point where both relevant chunks don't fit in top-5 of a single query,
+  agentic RAG starts winning on completeness.                                                 
+                  
+  ---
+  What still can't be answered well
+                                   
+  1. Temporal/sequential questions ("Which week introduced semantic chunking?") — no document
+  ordering metadata, so the pipeline can't reason about sequence.                             
+  2. Aggregation questions ("How many total tests exist?") — generation reads chunks but
+  doesn't count or sum; Claude guesses or hedges.                                             
+  3. Closely-valued numeric facts ("What was the sweet spot chunk size?") — when context
+  contains 256/512/768/1024 all in close proximity, generation sometimes conflates them.      
+  4. Implicit cross-document links with no shared keywords — if the connection between two
+  facts is conceptual but lexically distant, neither BM25 nor vector search surfaces both     
+  sides reliably. 
+                                                                                              
+  ---             
+  The mental model
+                  
+  Basic RAG:    question → retrieve(k=5) → generate
+                one query, one shot, hopes the answer fits in top-k                           
+                                                                                              
+  Agentic RAG:  question → plan queries → retrieve → evaluate                                 
+                                               ↑           ↓                                  
+                           generate ← sufficient? ← no → reformulate                          
+                                                                                              
+  Cost:   ~2.5× tokens, ~1.6× dollars                                                         
+  Gain:   answers questions that require multiple retrieval passes                            
+  Rule:   simple factual → basic RAG; multi-hop, cross-doc → agentic RAG 

@@ -1,0 +1,24 @@
+# Project Technical Stack
+
+## Embedding Infrastructure
+The project uses sentence-transformers for local embedding generation.
+The specific model in use is all-MiniLM-L6-v2, selected for its balance
+of quality and speed on CPU hardware. This model was downloaded from 
+Hugging Face during Week 6 setup.
+
+## Vector Database
+Chroma is used as the vector database, running in persistent client mode.
+Data is stored in the data/ directory. Three separate collections are 
+maintained: agent_memories, episodes, and semantic_facts.
+
+## API Usage
+All Claude API calls go through the APIClient wrapper in 
+week2-streaming/modules/api_client.py. This wrapper handles retry 
+logic with exponential backoff and jitter. The default model is 
+claude-sonnet-4-5 for main tasks and claude-haiku-4-5 for 
+evaluation and reflection calls.
+
+## Development Timeline
+Month 1 covered the Anthropic API, Claude Code, and tool use.
+Month 2 covers agentic AI including memory systems and RAG.
+The project is currently in Week 7 of a 13-week plan.
