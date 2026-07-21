@@ -1,0 +1,13 @@
+Enterprise customers at Nexus have access to invoicing arrangements that are not available on self-serve plans. These options are designed to accommodate the procurement processes of large organisations.
+
+Purchase orders are accepted for Enterprise plan subscriptions. To pay via purchase order, contact your Nexus account manager or email enterprise@nexus.io with your company name, billing address, desired plan, and the purchase order number. Our team will issue a formal quote tied to your purchase order number. Once you approve the quote, we will provision your Enterprise plan and send an invoice referencing the purchase order.
+
+Net-30 payment terms are the default for Enterprise customers paying by invoice. This means payment is due 30 days from the invoice date. In some cases, net-45 or net-60 terms can be arranged for qualifying organisations. Speak with your account manager about your requirements. Payments received after the due date may be subject to a late fee of 1.5 percent per month on the outstanding balance, as stated in your Enterprise agreement.
+
+Custom billing can be configured to align with your organisation's fiscal calendar. For example, if your fiscal year begins in April, your annual renewal can be set to renew in April regardless of when you first signed up. Contact enterprise@nexus.io to request a billing calendar adjustment.
+
+Multi-entity billing is available for enterprise groups that have multiple subsidiaries or departments each with their own Nexus accounts. Nexus can issue a consolidated monthly or annual invoice covering all entities under a master agreement. Each subsidiary's usage is itemised on the consolidated invoice to simplify cost allocation.
+
+All enterprise invoices are issued in US dollars by default. Invoicing in Euros, British pounds, Canadian dollars, or Australian dollars can be arranged for qualifying accounts. Contact your account manager to discuss currency options. Note that currency conversions are based on the exchange rate at the time of invoicing and cannot be guaranteed for the full contract term.
+
+For new Enterprise inquiries, visit nexus.io/enterprise or email enterprise@nexus.io. An account executive will respond within one business day.

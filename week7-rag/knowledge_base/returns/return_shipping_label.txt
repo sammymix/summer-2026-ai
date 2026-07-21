@@ -1,0 +1,13 @@
+The cost of return shipping depends on the reason for the return. Nexus provides a prepaid return shipping label at no charge for certain return types. For other returns, the customer is responsible for the cost of shipping the item back.
+
+Nexus provides a free prepaid return label in the following situations: the item arrived defective or damaged, the wrong item was shipped, the order contained a picking error, or the item does not match the product description on the website. In these cases, the error is on Nexus's part and we cover the return shipping cost.
+
+Customer-initiated returns for change-of-mind, buyer's remorse, or cases where the product works correctly but simply is not a good fit require the customer to pay for return shipping. You may use any shipping carrier of your choice, but you must use a tracked service so that both parties can verify the return was shipped and delivered. Nexus recommends UPS Ground for domestic returns because it integrates well with our tracking systems.
+
+When a prepaid label is applicable, it will be generated automatically when you submit your return request through nexus.io/orders. The label will be sent to your account email address within a few minutes. The label is valid for 30 days from the date of issue. If your label expires before you ship the return, contact support@nexus.io to request a new one.
+
+Prepaid return labels are standard ground labels. They are not express labels. If you need the return to arrive sooner, you can use your own express shipping label at your expense.
+
+If you lost the email containing your return label, log back in to nexus.io/orders, navigate to the return record for your order, and click Resend Return Label. The label will be re-emailed to your account address.
+
+Do not ship returns to the general Nexus mailing address. Returns must go to our dedicated fulfilment returns centre. The correct address is printed on your prepaid label. Using an incorrect return address may result in delays or a lost return.

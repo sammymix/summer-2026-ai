@@ -1,0 +1,13 @@
+Once your Nexus Hub order has been picked, packed, and handed off to the carrier, you will receive a shipping confirmation email at the address associated with your Nexus account. This email contains your tracking number and a link to the carrier's tracking page.
+
+Nexus uses UPS as its primary carrier for domestic US shipments. For international shipments, we partner with DHL Express. Express and overnight domestic orders are also handled by UPS. In some regions, the final mile of delivery may be handed off to USPS by UPS, which is called a SurePost shipment. Your tracking page will indicate if a SurePost handoff occurs.
+
+The shipping confirmation email is sent automatically when the carrier scans your package. This typically happens within a few hours of the order leaving our warehouse. If you placed your order during business hours, you may receive the tracking email the same day. Orders placed in the late afternoon or evening are typically scanned the following morning.
+
+To track your order, click the tracking link in the shipping confirmation email. You will be taken directly to the carrier's tracking page with your tracking number pre-filled. You can also track your order by visiting nexus.io/orders and logging in with your account credentials. Your active orders and their current status are displayed on the My Orders page.
+
+If your tracking number shows no movement for more than 3 business days after the order was scanned, the shipment may be lost or delayed in transit. Contact support@nexus.io with your order number. We will file a trace with the carrier. If the shipment is confirmed lost, we will ship a replacement at no charge.
+
+Tracking updates may lag by several hours, especially during peak shipping periods. A package that shows as In Transit for multiple days is usually still moving normally through the carrier's network.
+
+For international orders, tracking visibility may be limited once the package is handed to the destination country's postal service for final delivery. DHL typically provides end-to-end tracking for most international destinations.

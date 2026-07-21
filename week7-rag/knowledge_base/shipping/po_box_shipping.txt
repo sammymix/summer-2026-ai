@@ -1,0 +1,13 @@
+Nexus supports shipping to PO boxes for standard shipping orders within the United States. However, there are important restrictions you should be aware of before using a PO box as your delivery address.
+
+Standard shipping to a PO box is supported and operates on the usual 5 to 7 business day timeline. Standard shipments to PO boxes are handled through UPS Mail Innovations, which hands off the final delivery to USPS. This means the package is delivered by your regular mail carrier directly to your PO box at the post office.
+
+Express delivery and overnight shipping cannot be delivered to PO boxes. UPS does not deliver directly to PO boxes for time-sensitive services. If you attempt to enter a PO box address and select express or overnight shipping, the checkout will display an error and ask you to choose a standard shipping address for those shipping methods.
+
+International orders cannot be shipped to PO boxes regardless of shipping speed. International shipments require a physical street address for customs clearance and delivery.
+
+To use a PO box as your shipping address, enter it in the Address Line 1 field at checkout using the format PO Box [number]. The city, state, and ZIP code should correspond to the post office that holds your PO box, not necessarily your physical location.
+
+If you need express delivery but only have a PO box, consider using a street address such as your workplace, a friend's address, or a UPS Store address where packages can be held for pickup. UPS Stores accept UPS packages and hold them until you can collect them.
+
+If you are a business customer placing bulk orders, note that freight shipping also cannot be delivered to PO boxes. Freight shipments require a loading dock or a physical commercial address. Contact support@nexus.io if you have questions about shipping large-volume orders to non-standard addresses.

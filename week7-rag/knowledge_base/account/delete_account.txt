@@ -1,0 +1,13 @@
+Deleting your Nexus account is permanent and cannot be undone after the grace period has passed. Before deleting your account, we strongly recommend exporting your data.
+
+To export your data, go to Settings, then Account, then Data Export. Click Request Export. Nexus will prepare a ZIP archive containing all your projects, tasks, comments, files, and account settings in JSON format. You will receive an email with a download link within a few hours, depending on the size of your account. The download link is valid for 7 days.
+
+Once you have downloaded and saved your data export, you can proceed with account deletion. Go to Settings, then Account, then Delete Account. Read the confirmation message carefully, which lists what will be permanently deleted. You will need to type DELETE in the confirmation field and enter your account password to initiate the deletion.
+
+After submitting the deletion request, your account enters a 30-day grace period. During the grace period, your account is suspended: you cannot sign in, other team members cannot see you as active, and your projects are not accessible to your team. However, the data is not yet permanently deleted. If you change your mind during the grace period, contact support@nexus.io with the subject line Account Deletion Cancellation Request. The team can restore your account within 24 hours if the grace period has not yet expired.
+
+After the 30-day grace period, the account is permanently deleted. The following data is removed: your profile information, all projects and tasks you created, all files you uploaded, your billing history and payment methods, all personal data as defined under applicable privacy law, and all integration tokens associated with your account.
+
+If you are the admin of a team workspace, deleting your account also deletes the entire team workspace and all data belonging to other team members. Team admins should transfer ownership to another admin before deleting their personal account to avoid disrupting the team.
+
+Nexus is required to retain certain billing records for legal and tax compliance purposes for up to seven years even after account deletion.

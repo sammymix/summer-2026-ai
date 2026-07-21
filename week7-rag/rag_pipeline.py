@@ -82,7 +82,7 @@ class RAGPipeline:
             Claude's answer grounded in the retrieved context, or a
             "no documents" message if retrieval returns nothing.
         """
-        chunks = self._store.search(
+        chunks, _distances = self._store.search(
             question, k=self.k, document_filter=document_filter
         )
 
@@ -124,7 +124,7 @@ class RAGPipeline:
                 answer (str), sources (list[dict] with document_name + excerpt),
                 chunks_retrieved (int), tokens_used (int).
         """
-        chunks = self._store.search(question, k=k)
+        chunks, _distances = self._store.search(question, k=k)
 
         if not chunks:
             return {

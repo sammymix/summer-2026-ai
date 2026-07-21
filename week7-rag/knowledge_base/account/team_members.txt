@@ -1,0 +1,13 @@
+Nexus allows workspace admins to invite and manage team members from a central dashboard. The number of seats available depends on your subscription plan and any additional seats purchased.
+
+To invite a team member, go to Settings, then Team, then Members and click Invite Member. Enter the email address of the person you want to invite, select their role, and click Send Invitation. The invited person will receive an email with a link to accept the invitation. The link is valid for 7 days. If it expires, the admin can resend the invitation from the same Members page.
+
+Nexus has three built-in roles for team members. Admin has full access to all settings, billing, team management, and all projects within the workspace. Admins can invite and remove members, change roles, and manage integrations. Member has access to all projects they are assigned to and can create new projects. Members cannot access billing or change workspace settings. Viewer has read-only access to projects they are assigned to. Viewers can view tasks and comments but cannot create, edit, or delete any content.
+
+Custom roles are available on Business and Enterprise plans. To create a custom role, go to Settings, Team, Roles and click Add Role. You can configure specific permissions for each role, such as allowing members to view billing summaries without full billing access.
+
+Seat limits are enforced by the plan. If your workspace has reached its seat limit, you will not be able to send new invitations until you either remove inactive members or purchase additional seats. To add seats, go to Settings, Billing, Manage Seats.
+
+To remove a team member, go to Settings, Team, Members, click the three-dot menu next to the member's name, and click Remove from Workspace. The removed member will lose access immediately. Their past comments and task assignments remain in the system but are attributed to a deactivated user profile.
+
+Members can also leave a workspace themselves by going to their Profile Settings and clicking Leave Workspace. Workspace owners cannot leave their own workspace; they must first transfer ownership to another admin.

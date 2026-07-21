@@ -1,0 +1,13 @@
+Returning a Nexus Hub is a straightforward process that can be initiated entirely online. Follow these steps to begin your return and ensure it is processed quickly.
+
+Step one is to log in to your Nexus account and navigate to nexus.io/orders. Find the order containing the item you want to return and click View Order. On the order detail page, click the Return Item button next to the product. If you do not see a Return Item button, the return window may have passed or the item may be marked as non-returnable.
+
+Step two is to select a return reason from the dropdown menu. Common reasons include received wrong item, device not working as expected, changed my mind, and missing accessories. Selecting an accurate reason helps our team process your return efficiently. If your return is due to a defect, select Defective Product so that your return is routed to the warranty team.
+
+Step three is to confirm your return. Review the summary screen showing the item, quantity, and expected refund amount. If you are eligible for free return shipping, the summary will indicate this. Click Submit Return Request to confirm.
+
+Step four is to print your return shipping label. After submission, you will receive a confirmation email with a return shipping label attached as a PDF. Print the label and attach it securely to the outside of your return package. If you do not have access to a printer, UPS stores can print labels from your email for a small fee.
+
+Step five is to pack and drop off your return. Place the Nexus Hub and all included accessories back into the original packaging if possible. If the original box is damaged, use any sturdy box with sufficient padding. Seal the package and take it to any UPS drop-off location. Ask for a drop-off receipt. Keep this receipt until your return is confirmed.
+
+Once your return is received at our warehouse, you will receive an email confirming receipt. Refund processing begins within 1 to 2 business days after receipt.

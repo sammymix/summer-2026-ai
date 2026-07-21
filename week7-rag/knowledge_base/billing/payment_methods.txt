@@ -1,0 +1,15 @@
+Nexus accepts several payment methods to make subscribing as convenient as possible for teams of every size. Understanding which options are available and how to update your payment details helps avoid interruptions to your account.
+
+Credit and debit cards are the most common payment method. Nexus accepts Visa, Mastercard, American Express, and Discover. Cards must have a valid billing address and expiry date. Prepaid cards are not supported because they cannot be charged automatically at renewal. Corporate purchasing cards work as long as they are configured to allow recurring transactions.
+
+PayPal is supported for monthly subscribers on the Starter and Pro plans. To pay via PayPal, choose it during checkout or navigate to Settings, Billing, Payment Methods and click Add PayPal Account. You will be redirected to PayPal to authorise the billing agreement. PayPal payments cannot be used for annual plans at this time.
+
+Wire transfer is available exclusively for Business and Enterprise plans with annual billing. To set up wire transfer, contact billing@nexus.io with your company name, billing address, and desired plan. Our finance team will send you banking details within two business days. Wire transfers must clear at least three business days before your renewal date to avoid a service interruption.
+
+To update your payment method, sign in to Nexus and go to Settings, then Billing, then Payment Methods. Click Change Payment Method to add a new card or PayPal account, or click the three-dot menu next to an existing method to remove it. You must always have at least one active payment method on file if you are on a paid plan.
+
+When you add a new card, Nexus performs a one-dollar authorization hold to verify the card is valid. This hold is released within 24 to 72 hours and does not result in a charge. Your card details are stored securely using Stripe and are never held on Nexus servers.
+
+If your payment method is declined, Nexus will send an email notification to the billing contact on your account and will retry the charge automatically. See the Failed Payment article for the full retry schedule and grace period details.
+
+For security reasons, Nexus does not accept payments via cryptocurrency, gift cards, or bank account direct debit at this time. Enterprise customers requiring other arrangements should speak with their account manager.

@@ -1,0 +1,11 @@
+Account suspension can occur for several reasons related to billing, security, or terms of service violations. If your account has been suspended, you will see a notification when you attempt to sign in, and an email will have been sent to the registered email address explaining the reason.
+
+The most common reason for suspension is a billing failure that was not resolved during the grace period. If your payment method failed and the automatic retry attempts over the subsequent 14 days did not succeed, your account enters a suspended read-only state. You can still access your account in a limited way to export data and update your payment method, but you cannot create new content or invite members. To unsuspend your account due to billing, update your payment method under Settings, Billing, Payment Methods, then click Retry Payment. Your account will be restored to full access within a few minutes of a successful payment.
+
+Security-related suspensions occur when Nexus detects suspicious activity on your account, such as sign-in attempts from unusual locations, a large number of failed sign-in attempts, or patterns that suggest the account may have been compromised. In these cases, Nexus suspends the account to protect your data and sends you an email with instructions for verifying your identity and regaining access.
+
+Terms of service violations can also result in suspension. These include activities such as using Nexus to send spam, attempting to access other users' data without authorisation, or using the API to circumvent rate limits. A suspension for ToS violations will include details of the violation and whether the suspension is temporary or permanent.
+
+To appeal a suspension, email appeals@nexus.io with your account email address, a description of the situation from your perspective, and any context you believe is relevant. Our trust and safety team reviews appeals within three business days.
+
+During any type of suspension, your data is retained and you can still export it. Data is not deleted during a suspension period unless the suspension escalates to a full account termination following an appeal outcome.

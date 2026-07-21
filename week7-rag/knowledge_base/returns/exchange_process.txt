@@ -1,0 +1,11 @@
+If you want to exchange your Nexus Hub for a different model or configuration, Nexus supports a streamlined exchange process. Understanding how exchanges differ from returns and reorders helps you choose the fastest path to getting the product you need.
+
+A direct exchange is available when you are swapping the same product for a replacement of the exact same model, such as when the device arrived damaged or is defective. In this case, Nexus ships a replacement unit as soon as the return is initiated and a prepaid return label is generated. You do not need to wait for the original unit to arrive at our warehouse before the replacement ships. This concurrent replacement approach minimises your downtime.
+
+If you want to exchange your current model for a different Nexus Hub model, the process is treated as a return and a new separate order rather than a direct swap. This is because pricing may differ between models and the logistics of a cross-SKU exchange require separate transactions. To do a model exchange: initiate a return as described in the How to Return article, then place a new order for the model you want. If you are concerned about having two charges at once, contact support@nexus.io and the team can place the new order and delay its payment until your refund is processed.
+
+Processing time for exchanges is typically 3 to 5 business days from the time the original unit is received at the warehouse and inspected. If a defect is confirmed, the replacement is shipped with standard shipping at no cost. If you need the replacement faster, contact support@nexus.io and we can arrange expedited shipping for an additional fee.
+
+During the exchange process, Nexus will not charge a restocking fee. The exchange is treated as a warranty or return event and the customer is not penalised for initiating it.
+
+If the model you want to exchange for is currently out of stock, you can either wait for it to come back in stock (we will notify you by email) or receive a full refund for the original purchase. Contact support@nexus.io to discuss your options.

@@ -1,0 +1,15 @@
+When a payment attempt fails, Nexus takes a structured set of steps to recover the payment while minimising disruption to your service. Understanding this process helps you act quickly to avoid a subscription lapse.
+
+The most common reasons for a failed payment are an expired card, insufficient funds, a card flagged by the issuing bank for a security review, or an updated card number following a replacement. In many cases, updating your payment method immediately resolves the issue.
+
+When a payment fails, Nexus sends an email notification to the billing contact on the account. The email explains that the charge was unsuccessful and includes a secure link to update your payment details. It is important to act on this email promptly.
+
+Nexus follows an automatic retry schedule. After the initial failure, the payment is retried after 3 days, then again after 7 days, and a final attempt is made after 14 days. This gives a total window of 14 days from the first failure in which you can update your card and the next retry will succeed without any manual action.
+
+During this 14-day grace period, your account remains fully active with no restriction on features. If the payment is not resolved by the final retry and still fails, your account will be downgraded to a limited read-only mode. In this state you can still export your data but you cannot create new projects, invite team members, or use premium features.
+
+To resolve a failed payment manually, go to Settings, then Billing, then Payment Methods and update your card details. Once a valid payment method is on file, click Retry Payment on the billing dashboard to attempt the charge immediately rather than waiting for the next scheduled retry.
+
+If you believe your card was declined in error, contact your bank to authorise the charge from Nexus. Banks sometimes block recurring international charges as a precaution. After the bank has cleared the block, retry the payment from your billing dashboard.
+
+If you need more time to resolve a billing issue, contact billing@nexus.io before the final retry. In some circumstances the team can extend the grace period by up to seven additional days.

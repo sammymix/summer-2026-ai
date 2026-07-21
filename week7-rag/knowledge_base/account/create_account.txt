@@ -1,0 +1,13 @@
+Creating a Nexus account is free and takes less than two minutes. You can sign up for a free trial before entering any payment information.
+
+To create an account, visit nexus.io and click Get Started or Sign Up. You will be presented with two options: sign up with an email address and password, or sign up using single sign-on through Google Workspace, Microsoft Azure Active Directory, or Okta. SSO signup requires that your organisation has already configured a Nexus SSO integration; if it has not, you will need to sign up with email first.
+
+When signing up with email, enter your work email address and a password that meets our requirements: at least 10 characters, at least one uppercase letter, one lowercase letter, one number, and one special character. Click Create Account.
+
+After submitting the form, Nexus will send a verification email to the address you provided. Open the email and click the Verify Email button or copy the verification link into your browser. The link is valid for 24 hours. If you do not receive the verification email within a few minutes, check your spam or junk folder. You can also request a new verification email from the sign-in page by clicking Resend Verification Email.
+
+Once your email is verified, you will be prompted to complete your profile by entering your name, your job title, and the name of your organisation. You will also be asked to choose a plan or start a free trial. The free trial gives you full access to Nexus Pro features for 14 days without requiring a credit card.
+
+After completing your profile, you will be directed to your Nexus workspace. Nexus will offer a short onboarding tour to help you get started with creating projects, inviting team members, and connecting integrations.
+
+If your company uses SSO and you are unsure which option to use at sign-up, ask your IT administrator. They can confirm whether Nexus SSO is configured and provide you with the SSO login link if needed.

@@ -1,0 +1,13 @@
+If you need to change the shipping address for a Nexus Hub order, the ability to do so depends on where your order is in the fulfilment process.
+
+Before your order has been shipped, address changes are straightforward. Log in to your Nexus account, go to nexus.io/orders, find the order in question, and click Edit Shipping Address. Make your changes and click Save. You will receive a confirmation email with the updated address. This self-service option is available as long as the order status shows Processing or Pending Shipment.
+
+Once your order has moved to the Preparing for Shipment status, the window for self-service address changes has closed. At this stage, contact support@nexus.io immediately with your order number and the correct shipping address. Our fulfilment team can attempt to update the address before the package is handed to the carrier, but this is not guaranteed. Act as quickly as possible because packages can move from preparation to carrier pickup within a few hours.
+
+After your order has shipped and a tracking number has been assigned, changing the address is significantly more complex. UPS allows address corrections through their UPS My Choice service if you create or log in to a UPS account and link your tracking number. You can request an address correction or redirect the package to a UPS Access Point for pickup. Note that UPS charges a fee for address corrections after shipment, and this fee is not covered by Nexus.
+
+If you are unable to redirect the package through UPS and it is delivered to the wrong address, contact support@nexus.io. We will investigate with the carrier. If the package cannot be recovered, we will assess the situation and may offer a replacement at a reduced cost depending on the circumstances.
+
+For international orders, address changes after shipment are handled through DHL. Visit dhl.com and use your tracking number to request a delivery change. DHL's on-demand delivery options vary by country.
+
+To avoid address issues, always double-check your shipping address before completing your purchase, especially when shopping from a new device where your saved address may not have auto-filled correctly.

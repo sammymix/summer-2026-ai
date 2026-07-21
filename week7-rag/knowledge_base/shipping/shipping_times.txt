@@ -1,0 +1,13 @@
+Nexus Hub orders are processed and shipped from our fulfilment centre in Austin, Texas. Shipping times depend on the shipping method you select at checkout and on the destination address.
+
+Standard shipping is available for all domestic orders within the contiguous United States. Orders shipped via standard typically arrive within 5 to 7 business days from the date the order ships, not from the date the order is placed. Processing time is generally 1 to 2 business days before the order leaves our warehouse, so the total time from order to delivery under standard shipping is 6 to 9 business days in most cases.
+
+Express shipping delivers within 2 business days from the ship date. Orders placed on a business day before 2:00 PM Central Time are typically processed and shipped the same day. Orders placed after 2:00 PM CT or on weekends are processed the next business day. Express shipping is available to most US addresses but is not available to Hawaii, Alaska, or US territories.
+
+Overnight shipping is available for urgent orders. It guarantees next-business-day delivery for orders placed before 12:00 PM Central Time on business days. Overnight shipping cannot be guaranteed for addresses in rural areas where carrier service does not include overnight coverage. The checkout screen will notify you if overnight is not available for your address.
+
+All shipping time estimates assume orders are placed on business days and that no unusual carrier delays are occurring. Nexus does not guarantee delivery dates and is not responsible for carrier delays caused by weather, natural disasters, or high-volume shipping periods such as the holiday season. However, we will work with you to resolve any delayed shipment.
+
+Once your order ships, you will receive a shipping confirmation email with a tracking number. Use the tracking link in the email to monitor your delivery in real time.
+
+For Hawaii, Alaska, and US territories, only standard shipping is available and delivery times are 7 to 12 business days. International shipping is covered in a separate article.

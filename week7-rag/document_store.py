@@ -290,38 +290,62 @@ class RAGDocumentStore:
         query: str,
         k: int = 5,
         document_filter: str | None = None,
-    ) -> list[DocumentChunk]:
+        category_filter: str | None = None,
+    ) -> tuple[list[DocumentChunk], list[float]]:
         """
-        Return the top-k chunks most similar to *query*.
+        Return the top-k chunks most similar to *query* with their distances.
 
         Args:
             query: Free-text search query.
             k: Maximum number of chunks to return.
             document_filter: If provided, restrict results to chunks whose
                 document_name matches this value exactly.
+            category_filter: If provided, restrict results to chunks whose
+                category metadata field matches this value exactly.
 
         Returns:
-            List of DocumentChunk objects ordered by descending relevance
-            (lowest Chroma cosine distance first).
+            Tuple of (chunks, distances) where chunks are DocumentChunk objects
+            ordered by ascending cosine distance (most relevant first) and
+            distances are the corresponding Chroma cosine distances
+            (0.0 = identical, higher = less similar).
         """
         query_embedding = self._model.encode(query).tolist()
 
-        where = (
-            {"document_name": {"$eq": document_filter}}
-            if document_filter
-            else None
+        # Build the where clause, combining filters with $and if both are set
+        doc_clause = (
+            {"document_name": {"$eq": document_filter}} if document_filter else None
+        )
+        cat_clause = (
+            {"category": {"$eq": category_filter}} if category_filter else None
         )
 
-        kwargs: dict = {"query_embeddings": [query_embedding], "n_results": k}
+        if doc_clause and cat_clause:
+            where: dict | None = {"$and": [doc_clause, cat_clause]}
+        elif doc_clause:
+            where = doc_clause
+        elif cat_clause:
+            where = cat_clause
+        else:
+            where = None
+
+        kwargs: dict = {
+            "query_embeddings": [query_embedding],
+            "n_results": k,
+            "include": ["metadatas", "documents", "distances"],
+        }
         if where:
             kwargs["where"] = where
 
         results = self._collection.query(**kwargs)
 
         chunks: list[DocumentChunk] = []
+        distances: list[float] = []
+
         if not results["ids"] or not results["ids"][0]:
             print(f"[SEARCH] '{query[:40]}' → 0 chunks")
-            return chunks
+            return chunks, distances
+
+        raw_distances: list[float] = results["distances"][0]
 
         for i, chunk_id in enumerate(results["ids"][0]):
             meta = results["metadatas"][0][i]
@@ -336,9 +360,9 @@ class RAGDocumentStore:
                     start_char=int(meta.get("start_char", 0)),
                     end_char=int(meta.get("end_char", 0)),
                     metadata={
-                        k: v
-                        for k, v in meta.items()
-                        if k
+                        kk: v
+                        for kk, v in meta.items()
+                        if kk
                         not in {
                             "document_id",
                             "document_name",
@@ -349,9 +373,10 @@ class RAGDocumentStore:
                     },
                 )
             )
+            distances.append(raw_distances[i])
 
         print(f"[SEARCH] '{query[:40]}' → {len(chunks)} chunks")
-        return chunks
+        return chunks, distances
 
     def format_context(
         self,

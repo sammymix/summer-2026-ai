@@ -1,0 +1,13 @@
+Changing the email address on your Nexus account requires verification of both your current email address and your new email address. This two-step verification protects your account from unauthorised email changes.
+
+To begin the process, sign in to your Nexus account and go to Settings, then Profile, then Email Address. Click Change Email. You will be asked to enter your new email address and your current account password to confirm the change request.
+
+After submitting the change request, Nexus will send two separate emails. The first email goes to your current email address to notify you that a change request was made. If you did not make this request, there is a Cancel This Request link in that email to immediately block the change. The second email goes to your new email address with a verification link.
+
+You must click the verification link in the email sent to your new address to complete the change. Until you do this, your account continues to use the original email address. The verification link is valid for 48 hours. If it expires before you click it, you will need to start the change request over from the beginning.
+
+After clicking the verification link, your new email address becomes active immediately. You will be signed out and directed to sign in again using your new email address.
+
+If you no longer have access to your current email address and need to change your account email, the self-service flow will not work because Nexus sends the security notification to the old address. In this case, contact support@nexus.io from any email address and provide proof of account ownership. The support team will ask you to verify your identity before making any changes. Acceptable identity verification may include billing details, order history, or information from your account profile.
+
+Note that changing your email address does not affect your Nexus data, projects, team memberships, or subscription. Everything else on your account remains exactly as it was.

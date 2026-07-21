@@ -1,0 +1,13 @@
+Express delivery is a 2-business-day shipping option for domestic US orders. It is designed for customers who need their Nexus Hub quickly and cannot wait for standard shipping.
+
+The cutoff time for express delivery is 2:00 PM Central Time on business days. Orders submitted before this cutoff are typically picked, packed, and picked up by UPS the same day, with delivery guaranteed within 2 business days from the ship date. Orders placed after 2:00 PM CT are processed the next business day and the 2-business-day clock starts from that point.
+
+Weekend ordering is possible because the Nexus store is open 24 hours a day, but express orders placed on Saturday or Sunday are not processed until Monday morning. A Friday afternoon express order will ship Monday and arrive Wednesday at the earliest.
+
+Express shipping is available to most addresses in the contiguous 48 US states. It is not available to Hawaii, Alaska, Puerto Rico, Guam, or other US territories. If express is not available to your address, the option will be greyed out at checkout.
+
+Holiday blackout dates affect express delivery availability during major shipping holidays. During the periods around Thanksgiving, Christmas, and New Year, carrier networks are heavily congested and express delivery timelines may not be guaranteed. Nexus will display a notice on the checkout page during these periods to inform you of any limitations. We recommend ordering well in advance during the holiday season if timing is critical.
+
+Express delivery rates vary by order weight and destination. The exact cost is calculated and displayed at checkout before you complete your purchase. Current express shipping rates typically range from $15 to $35 for a single Nexus Hub unit.
+
+If your express shipment is not delivered within the 2-business-day window, contact support@nexus.io with your order number. We will investigate with UPS and, if the delay is confirmed to be due to a carrier error, we will refund the express shipping fee.

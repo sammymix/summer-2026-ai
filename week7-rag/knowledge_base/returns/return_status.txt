@@ -1,0 +1,11 @@
+After initiating a return, you can monitor the status at any time through your Nexus account. Nexus also sends proactive email updates at each key stage of the return process.
+
+To check your return status online, log in to nexus.io and navigate to nexus.io/orders. Click on the order associated with your return. On the order detail page, you will see a Returns section below the order items. The current return status is displayed there along with any relevant notes from the warehouse team.
+
+Return statuses and what they mean: Return Requested means your return has been submitted and is awaiting a shipping label or further instructions. Label Sent means the prepaid shipping label has been emailed to you. In Transit means your return shipment has been scanned by the carrier and is on its way to our warehouse. Received means our warehouse has physically received the package and is queuing it for inspection. Under Inspection means the item is being reviewed by our returns team. Inspection Complete means the review is done and the refund or replacement process has been initiated. Refund Issued means the refund has been sent to your payment processor. Completed means the entire return process has finished.
+
+Email notifications are sent automatically at the following stages: when your return is approved and the label is issued, when your return is received at the warehouse, when the inspection is complete, and when the refund is issued. Make sure the email address on your Nexus account is current so you receive these notifications promptly.
+
+If your return has been In Transit for more than 7 business days without any update, contact support@nexus.io with your order number and the UPS tracking number from your return label. We will investigate with the carrier.
+
+If you did not receive the return label email, check your spam or junk folder. If the email is not there, log in to nexus.io/orders and look for a Resend Label option on the return record. You can also contact support@nexus.io and we will resend it manually.

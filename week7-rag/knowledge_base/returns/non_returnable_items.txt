@@ -1,0 +1,15 @@
+While Nexus has a generous 30-day return policy for most products, certain items cannot be returned for a refund or exchange. Understanding which items fall into this category before you purchase helps avoid disappointment.
+
+Software licenses and subscription activations are non-returnable once the license key has been redeemed or the subscription has been activated. Because software is delivered digitally and cannot be returned in the traditional sense, refunds on software are handled through our software refund policy rather than the hardware return process. See the Refund Policy article for details on the 30-day money-back guarantee for software.
+
+Consumable accessories are non-returnable once the packaging has been opened. Consumable accessories include replacement cable kits, screen cleaning kits, and any accessory described as consumable on the product page. These items cannot be resold once opened due to hygiene and safety considerations.
+
+Custom or personalised items are non-returnable. If you ordered a Nexus Hub with custom engraving or a custom hardware configuration for an enterprise deployment, that order is final sale. If the custom item arrives defective, this is covered by the warranty process rather than the return process.
+
+Gift cards purchased from the Nexus store are non-refundable and cannot be returned. Gift card balances are also not transferable between accounts.
+
+Items marked as Final Sale at the time of purchase are non-returnable. These are typically older model Nexus Hub units sold at a clearance price. The Final Sale designation is clearly shown on the product page and at checkout before purchase.
+
+Nexus Hub units that have been physically modified, including cases where third-party firmware has been installed or the device has been opened and components replaced, are not eligible for returns or warranty coverage.
+
+If you are unsure whether an item you want to purchase is returnable, contact support@nexus.io before buying and we will clarify the return eligibility.

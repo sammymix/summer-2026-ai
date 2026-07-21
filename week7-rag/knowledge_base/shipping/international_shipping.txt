@@ -1,0 +1,13 @@
+Nexus Hub ships to over 40 countries outside the United States. International shipping rates and delivery windows vary significantly depending on the destination country and the shipping method selected.
+
+Currently supported international regions include Canada, the United Kingdom, most of the European Union, Australia, New Zealand, Japan, South Korea, and Singapore. To see the complete list of supported countries and estimated shipping rates, add your Nexus Hub to the cart and enter your shipping address at checkout. Countries not listed are not currently supported, and orders with unsupported destination addresses cannot be processed.
+
+International shipping times vary by destination. Canada typically receives orders in 5 to 8 business days. European countries generally take 7 to 12 business days. Australia, New Zealand, and the Asia-Pacific region typically see delivery in 10 to 15 business days. These estimates are from the ship date and do not account for customs processing time, which can add several additional days.
+
+Customs fees and import duties are the responsibility of the recipient. These charges are levied by the destination country's customs authority and are separate from any amount paid to Nexus at checkout. Nexus cannot predict the exact customs fee for your order, as rates are set by each country and depend on the declared value of the shipment. We recommend checking with your country's customs authority before ordering if you are concerned about potential fees.
+
+All Nexus Hub packages are shipped with accurate commercial invoices that declare the true value of the goods. Nexus does not mark packages as gifts or declare lower values to reduce customs fees, as this is illegal in most countries.
+
+Some countries have restrictions on importing electronic devices with lithium batteries. If your country has such restrictions, the checkout process will flag this before you complete your order. We may not be able to ship Nexus Hub to those destinations.
+
+If your international shipment is delayed at customs for more than 10 business days, contact support@nexus.io with your order number and tracking information. We will help you investigate and, if necessary, file a trace with the carrier.

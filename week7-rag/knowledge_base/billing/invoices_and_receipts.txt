@@ -1,0 +1,13 @@
+Nexus generates an invoice automatically every time a payment is processed. Invoices serve as your official billing record and can be used for expense reimbursement, accounting, or tax filings.
+
+To access your invoices, navigate to Settings, then Billing, then Invoices and Receipts. You will see a list of all past payments sorted by date, with the invoice number, amount, and payment status shown for each entry. Click on any invoice to open it as a PDF that you can download or print.
+
+Each invoice includes your company name and billing address, the Nexus company details including our registered business number, the subscription plan and billing period, any discounts or coupon codes applied, and the total amount charged including applicable taxes. If you need your company name or billing address corrected on future invoices, update those details under Settings, Billing, Billing Information before your next renewal date.
+
+VAT receipts are issued automatically for customers whose accounts are registered in countries where Nexus is required to collect VAT. Your VAT number is shown on all invoices once you add it under Settings, Billing, Tax Information. If a VAT receipt needs to be reissued or amended, contact billing@nexus.io with your account email and invoice number.
+
+Bulk invoice export is available on Business and Enterprise plans. To export all invoices for a given date range, go to Settings, Billing, Invoices and Receipts, then click Export All. Select the date range and format, either PDF bundle or CSV ledger, and click Download. The export is prepared in the background and emailed to the billing contact within a few minutes for large accounts.
+
+Invoices are retained in your account for the lifetime of the account and for seven years after cancellation, in compliance with record-keeping regulations in most jurisdictions.
+
+If you need a specific invoice format for your accounting software or a purchase order reference added retroactively, please email billing@nexus.io. We can reissue invoices in most standard formats within two business days. Note that the amount and date on an invoice cannot be changed after issuance.

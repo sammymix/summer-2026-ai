@@ -1,0 +1,13 @@
+Nexus Hub hardware can be returned within 30 days of the delivery date for a refund or exchange. This return window gives you enough time to set up and evaluate the device in your actual working environment.
+
+For hardware returns, the 30-day window begins on the delivery date shown in your tracking information, not on the order date or ship date. If your order was delivered on the 5th of the month, your last day to initiate a return is the 4th of the following month.
+
+To qualify for a full refund, the Nexus Hub should be in its original condition, free from physical damage that was not pre-existing, and should include all original accessories: the power adapter, USB-C cable, quick start guide, and the original box. If the device has been used but is otherwise in working condition, it still qualifies for a return. Nexus does not require items to be returned unused.
+
+However, the 30-day return window is reduced to 14 days for items that have been opened if you are returning under our change-of-mind policy and the device was purchased from a third-party retailer rather than directly from Nexus. Items purchased from authorised resellers are subject to that reseller's return policy.
+
+Items that do not qualify for return include consumable accessories such as replacement cable kits after they have been opened, software license keys after activation, and Nexus Hub units that have been physically modified or damaged by the customer. See the Non-Returnable Items article for the complete list.
+
+After the 30-day window, Nexus Hub units that develop hardware defects are covered by the one-year limited hardware warranty. Warranty claims are handled through the product warranty process and result in a repair or replacement, not a refund.
+
+To initiate a return, go to nexus.io/orders and follow the return initiation steps. You will receive a confirmation email with instructions and, where applicable, a prepaid shipping label.

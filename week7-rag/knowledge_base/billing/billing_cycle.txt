@@ -1,0 +1,15 @@
+Nexus subscriptions can be billed either monthly or annually. Understanding the difference and knowing how to change your billing cycle helps you manage your budget effectively.
+
+Monthly billing charges your payment method once per calendar month on the same date each month. If you subscribed on the 15th of March, your renewal date will be the 15th of every subsequent month. Monthly billing provides flexibility since you can cancel or downgrade at any time without committing to a full year.
+
+Annual billing charges a full year's cost in a single payment each year. The annual rate is discounted compared to paying monthly — typically 20 percent off the equivalent monthly total depending on the plan. Annual billing is ideal for teams that have committed to using Nexus long-term and want to reduce their per-month cost.
+
+Your current billing cycle and next renewal date are visible under Settings, Billing, Subscription. The renewal date is shown in your account timezone.
+
+To switch from monthly to annual billing, go to Settings, Billing, Subscription and click Switch to Annual. You will be shown the annual price and the pro-rated credit for any unused days remaining in your current monthly cycle. This credit is applied to the annual payment so you are not double-charged. Click Confirm to complete the switch.
+
+To switch from annual to monthly billing, the change is scheduled for the end of your current annual term rather than taking effect immediately. This is because the annual payment has already covered the full year. At renewal, your account will roll onto monthly billing at the then-current monthly rate. You will receive an email reminder 30 days before your annual term ends with the details of the switch.
+
+If you need to switch billing cycles for a specific business reason, such as aligning with a fiscal year or accommodating a purchase order process, contact billing@nexus.io. The team can sometimes accommodate mid-cycle billing cycle changes for Business and Enterprise accounts.
+
+Teams on Enterprise plans can request custom billing periods, such as quarterly invoicing. Speak with your account manager to discuss options.

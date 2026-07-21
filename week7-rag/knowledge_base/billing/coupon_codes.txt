@@ -1,0 +1,13 @@
+Nexus occasionally distributes discount coupon codes through promotions, partner programs, and customer loyalty offers. Coupon codes can reduce the price of a subscription for a set period or provide a one-time percentage or fixed-amount discount.
+
+To apply a coupon code, click Get Started or Upgrade on the pricing page. On the checkout screen you will see a field labelled Have a coupon code? Enter your code exactly as provided, including any hyphens or capitalisation, and click Apply. The discount will be reflected in the order summary before you complete the purchase. Coupon codes can also be applied to an existing subscription under Settings, Billing, Subscription by clicking Apply Promo Code.
+
+Coupon codes cannot be applied retroactively to payments that have already been processed. If you forgot to enter a code before completing your purchase and the payment was within the last 48 hours, contact billing@nexus.io and the team will review on a case-by-case basis.
+
+Stackability rules govern whether multiple codes can be used at once. Nexus does not allow stacking two percentage-discount codes on the same subscription. A fixed-amount credit code and a percentage code may sometimes be combined, but this depends on the specific promotion. The checkout screen will notify you if a second code cannot be stacked.
+
+Coupon codes have expiry dates set by the promotion that issued them. An expired code will show an Invalid or expired coupon error at checkout. Nexus support cannot extend the validity of an expired coupon code, but you may contact your account manager if you received the code through an enterprise agreement.
+
+Some coupon codes are plan-specific. A code issued for the Pro plan will not apply if you are checking out on the Business plan. The checkout screen will display a Coupon not valid for selected plan message in this case.
+
+Referral credits are different from coupon codes. Referral credits appear automatically in your account under Settings, Billing, Credits when a referred user subscribes. These credits are applied automatically to future invoices and do not require a code entry. Contact support@nexus.io if your referral credit has not appeared within 14 days of your referral completing a paid subscription.

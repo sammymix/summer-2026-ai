@@ -1,0 +1,13 @@
+Nexus makes it easy to change your subscription plan at any time. Whether you need to upgrade to unlock more features or downgrade to reduce costs, plan changes take effect immediately and billing is adjusted automatically.
+
+To upgrade your plan, go to Settings, then Billing, then Subscription. You will see your current plan and the available upgrade options. Click Upgrade next to the plan you want to move to. Review the pricing summary and click Confirm. The upgrade takes effect immediately so you will have access to all new features within seconds.
+
+When you upgrade mid-billing-cycle, Nexus calculates a pro-rated charge for the remainder of the current period. For example, if you are on a monthly Pro plan and upgrade to Business 15 days into a 30-day cycle, you will be charged for half the price difference between the two plans. This amount is added to your next invoice rather than charged immediately, unless you are upgrading from a free plan.
+
+Downgrading your plan works the same way in reverse. Go to Settings, Billing, Subscription and click Downgrade. You will be asked to confirm which plan you want to move to. The downgrade takes effect at the end of your current billing cycle so you retain access to your current plan's features until the cycle ends. You will not receive a pro-rated credit for the remaining days on the higher plan.
+
+If you are on an annual plan, upgrading mid-year is allowed but the billing is handled differently. You will be charged for the remaining months of your annual term at the new plan's annual monthly equivalent, minus what you already paid for those months. Nexus support can provide an exact quote before you commit.
+
+Seat counts can be adjusted independently of the plan tier. To add seats, go to Settings, Team, Manage Seats and click Add Seats. Each additional seat is billed at the per-seat rate for your current plan, pro-rated for the remainder of the cycle. Removing seats takes effect at the next renewal date.
+
+If you need to change both your plan tier and your billing cycle simultaneously, contact billing@nexus.io so the team can apply the changes without creating duplicate charges.

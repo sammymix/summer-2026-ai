@@ -1,0 +1,13 @@
+Nexus supports SAML 2.0 single sign-on for Business and Enterprise plan customers. SSO allows your team members to sign in to Nexus using their existing corporate identity provider credentials, eliminating the need for separate Nexus passwords and centralising access control in your identity provider.
+
+Nexus is compatible with the following identity providers: Okta, Microsoft Azure Active Directory, Google Workspace, OneLogin, and any other identity provider that supports the SAML 2.0 standard. The configuration process is similar across all providers.
+
+To begin SSO setup, a workspace admin must go to Settings, then Security, then Single Sign-On and click Configure SSO. Nexus will display the Service Provider metadata values you need to enter into your identity provider, including the Assertion Consumer Service URL, the Entity ID, and the nameID format. Copy these values and enter them in your identity provider's SAML application configuration.
+
+From your identity provider, you will need to collect the Identity Provider Issuer URL, the SSO Login URL, and the SAML Signing Certificate. Paste these into the Nexus SSO configuration form and click Save and Test. Nexus will attempt a test authentication to verify the integration is working correctly.
+
+Just-in-time provisioning is supported. When an SSO user who does not yet have a Nexus account signs in for the first time, Nexus automatically creates an account for them using the attributes provided in the SAML assertion, typically first name, last name, and email address. You can configure which role JIT-provisioned users receive by default in the SSO settings.
+
+After SSO is enabled, you can optionally enforce it so that all members of your workspace must sign in via SSO and cannot use a password. Enforce SSO is found under the SSO settings page. Be careful: enabling this setting will immediately invalidate password-based sessions for all members.
+
+If you encounter issues during SSO configuration, Nexus provides a SAML debug tool at Settings, Security, SSO, Debug SSO. This tool shows you the raw SAML assertions being received and highlights any configuration mismatches.

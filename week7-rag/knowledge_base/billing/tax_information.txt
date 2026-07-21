@@ -1,0 +1,13 @@
+Nexus handles tax collection in compliance with the tax regulations of the jurisdictions where it operates. Depending on your location and account type, taxes such as VAT, GST, or US sales tax may be added to your invoice.
+
+Customers in the European Union are charged VAT at the rate applicable in their country of residence or business registration. The VAT rate applied is shown as a line item on every invoice. If your business is VAT-registered and you want purchases to be zero-rated for B2B supply reasons, add your VAT number under Settings, Billing, Tax Information. Once your VAT number is validated, future invoices will be issued with a zero VAT rate for EU cross-border business transactions.
+
+Customers in Australia and New Zealand are charged GST at the standard rates of 10 percent and 15 percent respectively. A tax invoice compliant with local requirements is generated automatically for these accounts.
+
+US customers may be charged sales tax depending on their state. Nexus is obligated to collect sales tax in states where it has economic nexus. The applicable rate for your state is calculated at checkout based on your billing address. If your organisation holds a valid sales tax exemption certificate, upload the certificate under Settings, Billing, Tax Information and exempted purchases will not be charged sales tax.
+
+To request tax-exempt status, navigate to Settings, Billing, Tax Information and click Add Tax Exemption. Upload your exemption certificate in PDF format. Our tax team reviews submissions within three business days. Exemptions cannot be applied retroactively to invoices already issued.
+
+If you receive a W-9 request from Nexus, it is because US tax regulations require us to collect this information from contractors or vendors in certain situations. Completed W-9 forms should be sent to finance@nexus.io. Do not send W-9 forms through the support portal, as the document handling system there is not set up for sensitive tax documents.
+
+For questions about the tax treatment of your specific account, contact billing@nexus.io with your country and business type. Please note that Nexus support agents cannot provide tax advice; they can only clarify how tax is applied to your invoices.

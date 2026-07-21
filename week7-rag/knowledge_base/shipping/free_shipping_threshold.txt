@@ -1,0 +1,15 @@
+Nexus offers free standard shipping on domestic US orders that meet the minimum order value threshold. This benefit is applied automatically at checkout when your order qualifies.
+
+Orders totalling $99 or more before tax qualify for free standard shipping. The threshold is calculated based on the subtotal of physical goods in your cart after any discounts or coupon codes have been applied. If a coupon code reduces your order below $99, you will not qualify for free shipping on that order.
+
+The free shipping threshold applies to standard shipping only. Express and overnight shipping are never free and will be quoted at checkout regardless of your order total.
+
+If your cart contains both physical hardware items and a software subscription, only the hardware portion counts toward the $99 threshold. Software subscriptions are delivered digitally and do not carry a shipping cost regardless of value.
+
+To see if your order qualifies for free shipping, add items to your cart and proceed to the checkout page. The shipping options will be listed with their costs. If your subtotal meets the threshold, the standard shipping option will show a $0.00 cost. If your total falls just short of $99, the checkout page will show a message indicating how much more you need to add to qualify.
+
+Free standard shipping is available to the 48 contiguous US states only. Hawaii, Alaska, US territories, and international destinations do not qualify for the free shipping promotion at this time, regardless of order value.
+
+If you return one or more items from an order that originally qualified for free shipping, and the returned items bring the order total below the $99 threshold, Nexus may deduct the applicable standard shipping cost from your refund. This policy is applied at the discretion of the customer support team based on the specifics of each return.
+
+Nexus periodically runs promotions that lower the free shipping threshold or extend it to express shipping. These promotions are communicated via email and on the website and override the standard $99 threshold during the promotional period.

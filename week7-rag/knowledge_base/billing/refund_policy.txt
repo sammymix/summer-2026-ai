@@ -1,0 +1,13 @@
+Nexus offers a 30-day money-back guarantee on all new software subscriptions. If you are not satisfied with Nexus within 30 days of your first payment, contact support@nexus.io and we will issue a full refund with no questions asked. The 30-day window begins on the date your first payment is processed, not on the date you sign up for a free trial.
+
+The money-back guarantee applies once per account. If you cancel and re-subscribe, the guarantee does not reset for the new subscription. It also does not apply to plan upgrades made mid-subscription.
+
+For annual plans, pro-rated refunds are available after the 30-day guarantee period has passed. If you cancel an annual plan part-way through the year, you will receive a refund for the remaining complete months. Partial months are not refunded. For example, if you cancel three months and 10 days into a 12-month plan, you will receive a refund for the remaining 8 complete months. Pro-rated refunds are calculated based on the monthly equivalent of your annual rate.
+
+To request a refund, go to Settings, Billing, Subscription and click Cancel Subscription, then select Request Refund on the confirmation screen. Alternatively, email billing@nexus.io with your account email and the reason for your request. Our billing team responds within one business day.
+
+Refunds are credited back to the original payment method. Credit card refunds typically appear within 5 to 10 business days depending on your bank. PayPal refunds are usually processed within 3 to 5 business days. Wire transfer refunds are issued via bank transfer and may take 7 to 14 business days to arrive.
+
+Nexus Hub hardware purchases have a separate return and refund policy. Please see the Return Policy article for details on hardware returns. Software subscription refunds and hardware refunds are handled independently and do not affect one another.
+
+Refunds are not available for add-on purchases such as additional storage or extra seats purchased separately after the initial subscription, unless those items are defective or were incorrectly billed. Contact billing@nexus.io for assistance with any billing discrepancy.

@@ -1,0 +1,13 @@
+Nexus Hub can be purchased in bulk for teams deploying the device across an organisation. Orders of 10 or more units qualify for bulk pricing and access to dedicated support during the ordering process.
+
+To place a bulk order, contact sales@nexus.io with the number of units needed, your shipping destination or destinations, and your timeline. For orders of 10 to 49 units, a sales representative will provide a customised quote within one business day. For orders of 50 or more units, expect the quote process to take two to three business days as it may involve custom hardware configuration or branding.
+
+Bulk orders of 10 or more units receive a discount off the standard retail price. Discounts are tiered: orders of 10 to 24 units receive 10 percent off, 25 to 49 units receive 15 percent off, and 50 or more units receive 20 percent off. Additional negotiated discounts may be available for very large Enterprise agreements.
+
+Shipping for bulk orders is handled via freight carriers for orders of 25 or more units, or when the combined weight exceeds the threshold for standard parcel carriers. Freight shipments are palletised and require a loading dock or a liftgate service at the destination. When placing your bulk order, inform your sales representative whether your destination has a loading dock or requires liftgate service so we can arrange the appropriate freight option.
+
+Lead times for bulk orders are longer than single-unit orders. Orders of 10 to 25 units typically ship within 3 to 5 business days. Orders of 25 to 100 units may take 5 to 10 business days depending on stock availability. Very large orders may require advance notice of 2 to 4 weeks and may involve a production run at our hardware manufacturer.
+
+Bulk orders can be shipped to multiple addresses. If you need units distributed across multiple office locations, provide a list of addresses and unit quantities for each location. Nexus will arrange individual shipments to each address.
+
+Customs and import duties for international bulk orders are the buyer's responsibility. Nexus can provide commercial invoices and HS codes to facilitate customs clearance.

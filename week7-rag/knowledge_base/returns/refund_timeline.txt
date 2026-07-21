@@ -1,0 +1,15 @@
+Once your returned Nexus Hub is received at our warehouse and inspected, the refund process begins. Understanding the typical timeline helps you know when to expect the money to appear in your account.
+
+The inspection process happens within 1 to 2 business days of receipt. Our warehouse team checks that the returned item matches what was described in the return request and that it is in the expected condition. If there is a discrepancy, such as missing accessories or damage beyond what was declared, our team will contact you before processing the refund.
+
+After a successful inspection, refunds are processed within 1 to 2 business days. You will receive an email notification when the refund has been issued from our side. The time it takes for the money to actually appear in your account depends on your payment method.
+
+For credit card refunds, the processing time after we issue the refund is typically 5 to 10 business days. This is the standard time for banks and card networks to complete the reversal transaction. Some banks process refunds faster, but Nexus cannot influence this timeline. If your refund has not appeared within 10 business days of the notification email, contact your card issuer's customer service first, then contact billing@nexus.io if the card issuer cannot locate the refund.
+
+For PayPal refunds, processing is usually faster. Refunds issued to PayPal accounts typically appear within 3 to 5 business days.
+
+For wire transfer refunds, the process is longest because it involves a bank-to-bank transfer. Nexus issues the wire transfer within 5 business days of the inspection, and the transfer itself may take 7 to 14 business days to arrive depending on your bank and country.
+
+In total, the end-to-end timeline from the carrier delivering your return to us, through inspection, to the refund appearing in your account is approximately 7 to 14 business days for card payments under normal conditions.
+
+If your return was received more than 15 business days ago and you have not received a refund, contact support@nexus.io with your order number and return tracking confirmation.

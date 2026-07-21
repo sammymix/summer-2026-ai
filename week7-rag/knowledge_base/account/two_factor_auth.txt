@@ -1,0 +1,13 @@
+Two-factor authentication, also called 2FA, adds a second layer of security to your Nexus account beyond your password. Nexus strongly recommends enabling 2FA for all accounts, and it is required for accounts with admin privileges on Business and Enterprise plans.
+
+Nexus supports two types of 2FA: an authenticator app using TOTP (time-based one-time passwords) and SMS text message codes. The authenticator app method is more secure and is recommended. Popular authenticator apps include Google Authenticator, Authy, and 1Password.
+
+To set up TOTP-based 2FA, go to Settings, then Security, then Two-Factor Authentication and click Enable. Nexus will display a QR code. Open your authenticator app, add a new account, and scan the QR code. Your app will begin generating 6-digit codes that change every 30 seconds. Enter the current code from your app into the Nexus verification field and click Confirm. 2FA is now active.
+
+To set up SMS-based 2FA, go to the same section and select Text Message instead of Authenticator App. Enter your mobile phone number with country code and click Send Code. Enter the code you receive by text and click Confirm.
+
+After enabling 2FA, Nexus will generate backup codes. These are single-use codes that can be used to sign in if you lose access to your authenticator app or phone number. Download or print your backup codes and store them securely offline. Do not store them on a device that might be lost along with your phone.
+
+If you lose access to your 2FA method and do not have backup codes, account recovery is more involved. Contact support@nexus.io from your registered email address and explain the situation. The support team will ask you to verify your identity through account ownership questions before resetting 2FA.
+
+To disable 2FA, go to Settings, Security, Two-Factor Authentication and click Disable. You will be prompted to enter your current 2FA code to confirm the deactivation. Admin accounts on Business and Enterprise plans may not be able to disable 2FA if the workspace admin has enforced it.
