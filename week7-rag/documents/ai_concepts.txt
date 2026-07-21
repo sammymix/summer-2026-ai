@@ -1,0 +1,119 @@
+AI Concepts Reference
+
+Introduction to Language Models
+
+Large language models are neural networks trained on massive text corpora to predict
+the next token given prior context. They learn statistical patterns across billions of
+parameters and can generalize to tasks never seen during training. Modern architectures
+rely on the transformer, which uses self-attention to weigh the importance of every
+token relative to every other token in a sequence. This attention mechanism lets the
+model capture long-range dependencies that earlier recurrent networks struggled with.
+Transformers stack many such attention layers, each refining a representation of the
+input. The result is a model that reads an entire context window at once rather than
+processing tokens sequentially left to right.
+
+Scaling has been the dominant driver of capability improvements. Larger models trained
+on more data consistently outperform smaller ones on benchmarks, a pattern known as
+scaling laws. However, raw scale alone does not produce reliable instruction-following
+behavior. Techniques like reinforcement learning from human feedback align the model
+to be helpful and to avoid harmful outputs.
+
+
+Retrieval Augmented Generation
+
+Retrieval augmented generation is an architecture that combines a retrieval system
+with a generative model. Instead of relying solely on knowledge baked into the model
+weights during training, retrieval augmented generation fetches relevant passages from
+an external corpus at inference time and provides them as context. This grounds the
+model in specific source material rather than general learned associations.
+
+The main benefit of retrieval augmented generation is reducing hallucination. Without
+external grounding, language models will confidently state plausible-sounding facts
+that are simply wrong. Hallucination is especially dangerous for precise factual
+queries such as medical dosages, legal statutes, or financial figures. By supplying
+retrieved passages as context, the model has authoritative material to paraphrase
+instead of fabricating details.
+
+The core RAG pipeline has five stages: ingest, chunk, embed, store, and retrieve.
+Documents are split into chunks, each chunk is embedded into a dense vector, the
+vectors are stored in a vector database, and at query time the top-k most similar
+chunk vectors are retrieved and injected into the prompt before generation begins.
+Chunk size is a critical hyperparameter. Chunks that are too small lose context;
+chunks that are too large dilute signal. Empirically, chunk size typically ranges
+from 256 to 1024 characters or tokens depending on the embedding model and retrieval
+task. Overlap between adjacent chunks — typically 10 to 20 percent — prevents key
+sentences from being split across chunk boundaries and lost.
+
+
+Embeddings and Vector Search
+
+Embeddings are dense numerical representations of text. Semantically similar pieces
+of text produce vectors that are close in high-dimensional space, as measured by
+cosine similarity or dot product. The embedding model is the core of any semantic
+search system.
+
+The all-MiniLM-L6-v2 model is a popular open-source choice. It produces 384-dimensional
+embeddings and runs efficiently on CPU, making it practical for local development
+without a GPU. Despite being a compact model, it performs well on many information
+retrieval benchmarks. Larger models like OpenAI's text-embedding-3-large produce
+3072-dimensional embeddings, capturing more semantic nuance at higher storage cost.
+
+Vector search differs fundamentally from keyword search. Keyword search operates on
+exact token matches and uses techniques like BM25 to rank by term frequency. It
+handles rare proper nouns and unique identifiers well but fails on paraphrases. A
+query for "automobile" will not return documents about "car" unless synonyms are
+added manually. Vector search embeds both the query and the corpus into the same
+semantic space and retrieves by proximity. It naturally handles synonyms, paraphrases,
+and cross-lingual queries. The tradeoff is that vector search can retrieve passages
+that are semantically related but factually irrelevant, and it does not guarantee
+exact phrase matching.
+
+Hybrid search combines both approaches: retrieve candidates with BM25, re-rank with
+a cross-encoder or embedding similarity, and fuse the scores. This gives the precision
+of keyword matching and the recall of semantic retrieval.
+
+
+Vector Databases
+
+Vector databases are purpose-built to store high-dimensional embeddings and support
+fast approximate nearest neighbor search. Storing a billion 384-dimensional float32
+vectors requires roughly 1.4 terabytes, so efficient indexing is essential. Algorithms
+like HNSW (Hierarchical Navigable Small World) build a layered graph structure that
+allows sub-linear search time at the cost of some recall.
+
+Popular open-source options include Chroma, Qdrant, and Milvus. Chroma is especially
+convenient for local development because it can run entirely in-process with no
+external service dependency, persisting data to a local directory. Managed cloud
+options like Pinecone and Weaviate Cloud handle infrastructure concerns at the cost
+of vendor dependency.
+
+Metadata filtering is an underappreciated feature. A vector database that supports
+filtering by metadata fields allows you to scope retrieval to a specific document,
+date range, or category before running the nearest-neighbor search. This prevents
+irrelevant passages from other documents from crowding out the correct ones even when
+their embeddings happen to be close.
+
+
+Agentic Patterns
+
+The ReAct pattern interleaves reasoning and acting. At each step, the agent produces
+a structured thought explaining its reasoning about the current situation, selects a
+tool action, receives an observation, and repeats. Grounding decisions in explicit
+reasoning traces makes the agent more interpretable and less prone to nonsensical
+actions compared to direct action selection. ReAct underlies most production agentic
+frameworks because the reasoning step allows the model to catch mistakes before they
+are executed.
+
+Plan-and-execute is a complementary pattern. The agent first produces a multi-step
+plan for the whole task, then executes each step sequentially. This is more efficient
+when the overall structure of the task is knowable in advance. A weakness is that
+rigid plans break when early steps produce unexpected results; adaptive replanning
+addresses this at the cost of added complexity.
+
+Output format contracts are critical for reliable agent behavior. Natural language
+reasoning traces are difficult to parse programmatically. XML tags such as thought,
+action, and observation delimit each part of the agent turn in a way that is easy
+to extract with regex without ambiguity. Using XML tags for agent output format
+enforcement is more robust than prefix-based formats like THOUGHT: or ACTION: because
+XML tags can span multiple lines and are unambiguous even when the content contains
+colons or other punctuation.

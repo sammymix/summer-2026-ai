@@ -225,3 +225,23 @@ Data directories (gitignored):
 - ANONYMIZED_TELEMETRY and CHROMA_TELEMETRY env vars must be
   set before importing chromadb — set at top of every script
   or in ~/.zshrc
+
+  ## Project structure (Week 7 additions)
+week7-rag/
+  document_store.py   — RAGDocumentStore: chunking, embedding, 
+                        Chroma storage, semantic search
+  rag_pipeline.py     — RAGPipeline: retrieval + generation,
+                        query() and query_with_sources()
+  documents/          — test documents for RAG development
+
+## Known mistakes (Week 7)
+- RAGDocumentStore uses get_embedding_model() from 
+  week6-memory/embeddings.py — add week6-memory to sys.path
+  before importing
+- Chunk overlap must be < chunk_size — validate in constructor
+- format_context() must cite source document names — answers 
+  without citations can't be verified
+- RAG system prompt must say "only use provided context" — 
+  without this Claude fills gaps with general knowledge silently
+- list_documents() requires deduplication — Chroma returns 
+  one row per chunk, need to group by document_id
