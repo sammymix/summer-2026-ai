@@ -245,3 +245,36 @@ week7-rag/
   without this Claude fills gaps with general knowledge silently
 - list_documents() requires deduplication — Chroma returns 
   one row per chunk, need to group by document_id
+
+  ## Project structure (Week 7 additions)
+week7-rag/
+  document_store.py     — RAGDocumentStore: chunking, embedding, 
+                          Chroma storage, PDF/TXT ingestion
+  hybrid_search.py      — BM25Index + HybridSearcher (vector+BM25+RRF)
+  reranker.py           — Haiku re-ranking of retrieved chunks
+  rag_pipeline.py       — Basic RAGPipeline (vector → generate)
+  retrieval_pipeline.py — AdvancedRAGPipeline (hybrid+rerank→generate)
+  agentic_rag.py        — AgenticRAG: iterative retrieval with 
+                          query decomposition and sufficiency eval
+  chunking_strategies.py — 5 chunking strategies + ChunkingEvaluator
+  eval_cases.py         — retrieval evaluation test cases
+  documents/            — test documents
+  capstone/SPEC.md      — Week 7 capstone specification
+
+## Known mistakes (Week 7)
+- BM25Index must be rebuilt when new documents are ingested —
+  add_document() must call bm25_index.add_chunks() with new chunks
+  not just update Chroma
+- chunk_id must be deterministic: f"{document_id}_chunk_{index}" —
+  uuid4() chunk IDs break deduplication on re-ingest
+- HybridSearcher._rebuild_bm25_index() must retrieve ALL chunks 
+  from Chroma, not just chunks ingested via HybridSearcher directly
+- ingest_file() must detect .pdf extension and call ingest_pdf() —
+  reading a PDF as text returns binary garbage
+- pypdf extracts text per page — join pages with \n\n to create 
+  natural paragraph boundaries for chunking
+- AgenticRAG sufficiency evaluation uses Haiku — JSON fence 
+  instructions required (same pattern as all other Haiku calls)
+- Agentic RAG stopping condition for repeated query must check 
+  all_queries list not just last query — reformulation can 
+  revisit queries from multiple steps ago

@@ -776,3 +776,92 @@ Week 7, Day 4 — Agentic RAG: Full Summary
   Cost:   ~2.5× tokens, ~1.6× dollars                                                         
   Gain:   answers questions that require multiple retrieval passes                            
   Rule:   simple factual → basic RAG; multi-hop, cross-doc → agentic RAG 
+## Week 7, Day 5 — System Review + Week 7 Capstone Prep
+
+ Week 7, Day 5 — System Review + Capstone Prep
+                                                                                      
+  Theme: Cold audit of the full RAG stack before the capstone. Find bugs before building on   
+  top of them.                 
+                                                                                              
+  ---                                                                                         
+  What was audited and fixed                                                                  
+                                                                                              
+  BM25 sync bug — add_document() updated Chroma but not the BM25 index. New documents were    
+  invisible to keyword search until the next restart. Fixed: add_document() now calls         
+  bm25_index.add_chunks() with newly created chunks.
+                                                                                              
+  Non-deterministic chunk IDs — chunk IDs were generated with uuid4(). Re-ingesting the same  
+  document created duplicate entries in Chroma that could never be deduplicated. Fixed: IDs
+  are now f"{document_id}_chunk_{index}" — stable across re-ingests, safe to upsert.          
+                  
+  _rebuild_bm25_index() scope bug — the method only indexed chunks ingested through           
+  HybridSearcher directly, missing any chunks already in Chroma from prior sessions. Fixed:
+  retrieves ALL chunks from Chroma on rebuild.                                                
+                  
+  PDF support — ingest_pdf() completed (what you added today: empty-text guard, page metadata,
+   [PDF] print). ingest_file() now auto-detects .pdf extension and routes accordingly.
+                                                                                              
+  ---             
+  State of the stack going into the capstone
+                                                                                              
+  ┌────────────┬───────────────────────────────────────────────────────────────────────────┐
+  │   Layer    │                               What's there                                │  
+  ├────────────┼───────────────────────────────────────────────────────────────────────────┤
+  │ Ingestion  │ TXT + PDF → recursive chunking → Chroma + BM25                            │  
+  ├────────────┼───────────────────────────────────────────────────────────────────────────┤
+  │ Retrieval  │ HybridSearcher (vector + BM25 + RRF) → Reranker → top-k                   │
+  ├────────────┼───────────────────────────────────────────────────────────────────────────┤  
+  │ Generation │ RAGPipeline (basic) or AdvancedRAGPipeline (hybrid + rerank)              │
+  ├────────────┼───────────────────────────────────────────────────────────────────────────┤  
+  │ Agentic    │ AgenticRAG → query decomposition → iterative retrieval → sufficiency eval │
+  │            │  → reformulation                                                          │  
+  ├────────────┼───────────────────────────────────────────────────────────────────────────┤
+  │ Memory     │ Week 6 FactStore + MemoryStore ready to integrate                         │  
+  └────────────┴───────────────────────────────────────────────────────────────────────────┘
+
+  Missing: DocumentResearchAssistant that wires all of this together with the Week 6 memory   
+  system — Day 6's job.
+                                                                                              
+  ---             
+  CLAUDE.md additions (Week 7 known mistakes)
+                                                                                              
+  Five gotchas now documented:
+  1. BM25 must be rebuilt when new documents are ingested — add_document() must call          
+  bm25_index.add_chunks()                                                                     
+  2. chunk_id must be deterministic — uuid4() breaks deduplication on re-ingest
+  3. _rebuild_bm25_index() must pull ALL chunks from Chroma, not just ones ingested via       
+  HybridSearcher                                                                              
+  4. ingest_file() must detect .pdf and call ingest_pdf() — reading a PDF as text returns     
+  binary garbage                                                                              
+  5. pypdf joins pages with \n\n to create natural paragraph boundaries for chunking          
+                  
+  ---                                                                                         
+  Checkpoint      
+                                                                                              
+  - Full test suite green before and after audit
+  - BM25 sync fixed, chunk IDs deterministic, rebuild scope fixed
+  - PDF support live and tested (17 pages extracted correctly)                                
+  - WEEK7_SPEC.md written with capstone success criteria                                      
+  - Clean commit                 
+  ### End of Day Checkpoint
+✅ Full test suite green before audit
+✅ Cold audit identified sync and ID issues
+✅ BM25 index updates correctly on add_document()
+✅ chunk_id is now deterministic (stable across re-ingest)
+✅ _rebuild_bm25_index() retrieves all Chroma chunks
+✅ PDF support via pypdf working
+✅ ingest_file() auto-detects PDF vs TXT
+✅ WEEK7_SPEC.md written with clear success criteria
+✅ CLAUDE.md updated with Week 7 known mistakes
+✅ Clean commit
+
+The state of Week 7 going into the capstone
+Ingestion:   TXT + PDF → recursive chunking → Chroma + BM25
+Retrieval:   HybridSearcher (vector+BM25+RRF) → Reranker → top-k
+Generation:  RAGPipeline (basic) or AdvancedRAGPipeline (hybrid+rerank)
+Agentic:     AgenticRAG → query decomposition → iterative retrieval
+             → sufficiency evaluation → reformulation → generation
+Memory:      FactStore + MemoryStore from Week 6 ready to integrate
+
+Missing:     DocumentResearchAssistant that wires all of this together
+             with the Week 6 memory system — that's Day 6's job

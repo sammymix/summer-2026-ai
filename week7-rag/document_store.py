@@ -282,6 +282,8 @@ class RAGDocumentStore:
             raise FileNotFoundError(
                 f"ingest_file: file not found — {filepath!r}"
             )
+        if filepath.endswith(".pdf"):
+            return self.ingest_pdf(filepath, metadata=metadata)
         text = path.read_text(encoding="utf-8")
         return self.ingest_text(text, document_name=path.name, metadata=metadata)
 
@@ -308,8 +310,20 @@ class RAGDocumentStore:
             )
         reader = PdfReader(str(path))
         pages = [page.extract_text() or "" for page in reader.pages]
-        text = "\n\n".join(p for p in pages if p.strip())
-        return self.ingest_text(text, document_name=path.name, metadata=metadata)
+        text = "\n\n".join(pages)
+        if not text.strip():
+            raise ValueError(
+                f"Could not extract text from {filepath}. "
+                "It may be a scanned PDF without OCR text layer."
+            )
+        meta = {
+            **(metadata or {}),
+            "page_count": len(pages),
+            "file_size_bytes": path.stat().st_size,
+            "original_filename": path.name,
+        }
+        print(f"[PDF] {filepath}: {len(pages)} pages → {len(text)} chars")
+        return self.ingest_text(text, document_name=path.name, metadata=meta)
 
     def search(
         self,
