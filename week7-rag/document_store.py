@@ -285,6 +285,32 @@ class RAGDocumentStore:
         text = path.read_text(encoding="utf-8")
         return self.ingest_text(text, document_name=path.name, metadata=metadata)
 
+    def ingest_pdf(self, filepath: str, metadata: dict | None = None) -> str:
+        """
+        Extract text from a PDF and ingest it as a searchable document.
+
+        Args:
+            filepath: Absolute or relative path to the PDF file.
+            metadata: Extra fields forwarded to ingest_text().
+
+        Returns:
+            The generated document_id string.
+
+        Raises:
+            FileNotFoundError: If *filepath* does not exist.
+        """
+        from pypdf import PdfReader
+
+        path = Path(filepath)
+        if not path.exists():
+            raise FileNotFoundError(
+                f"ingest_pdf: file not found — {filepath!r}"
+            )
+        reader = PdfReader(str(path))
+        pages = [page.extract_text() or "" for page in reader.pages]
+        text = "\n\n".join(p for p in pages if p.strip())
+        return self.ingest_text(text, document_name=path.name, metadata=metadata)
+
     def search(
         self,
         query: str,
@@ -397,6 +423,14 @@ class RAGDocumentStore:
         Returns:
             Formatted context string, or "" if *chunks* is empty.
         """
+        seen_ids: set[str] = set()
+        unique_chunks: list[DocumentChunk] = []
+        for chunk in chunks:
+            if chunk.chunk_id not in seen_ids:
+                seen_ids.add(chunk.chunk_id)
+                unique_chunks.append(chunk)
+        chunks = unique_chunks
+
         if not chunks:
             return ""
 

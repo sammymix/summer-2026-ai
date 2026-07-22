@@ -85,8 +85,9 @@ class Reranker:
             f"Question: {query}\n\n"
             f"Excerpts:\n{excerpts_block}\n\n"
             "Return ONLY a JSON array of indices in order of relevance, "
-            "most relevant first. No explanation. No code fences. "
-            f"Start with [.\n\n"
+            "most relevant first. No explanation. "
+            "Return ONLY raw JSON. No code fences. No backticks. "
+            f"Start with [ and end with ].\n\n"
             f"Example for {len(candidates)} excerpts: {example}"
         )
 
@@ -174,7 +175,7 @@ class Reranker:
             "Return ONLY a JSON array of objects:\n"
             '[{"index": 1, "score": 0.95, "reason": "directly answers"}, '
             '{"index": 2, "score": 0.3, "reason": "tangentially related"}]\n'
-            "No code fences. Start with [."
+            "Return ONLY raw JSON. No code fences. No backticks. Start with [ and end with ]."
         )
 
         system = "You are a relevance scoring assistant. Output only valid JSON."

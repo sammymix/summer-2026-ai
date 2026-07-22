@@ -142,6 +142,73 @@ class HybridSearcher:
 
         print(f"[BM25] Index built: {len(chunks)} chunks")
 
+    def ingest_text(
+        self,
+        text: str,
+        document_name: str,
+        metadata: dict | None = None,
+    ) -> str:
+        """
+        Ingest text into both Chroma and the BM25 index.
+
+        Args:
+            text: Full document text.
+            document_name: Human-readable label forwarded to the underlying store.
+            metadata: Extra fields forwarded to the underlying store.
+
+        Returns:
+            The generated document_id string.
+        """
+        return self.add_document(text, document_name, metadata)
+
+    def ingest_file(self, filepath: str, metadata: dict | None = None) -> str:
+        """
+        Read a UTF-8 text file and ingest into both Chroma and the BM25 index.
+
+        Args:
+            filepath: Absolute or relative path to the file.
+            metadata: Extra fields forwarded to the underlying store.
+
+        Returns:
+            The generated document_id string.
+
+        Raises:
+            FileNotFoundError: If *filepath* does not exist.
+        """
+        path = Path(filepath)
+        if not path.exists():
+            raise FileNotFoundError(
+                f"ingest_file: file not found — {filepath!r}"
+            )
+        text = path.read_text(encoding="utf-8")
+        return self.add_document(text, document_name=path.name, metadata=metadata)
+
+    def ingest_pdf(self, filepath: str, metadata: dict | None = None) -> str:
+        """
+        Extract text from a PDF and ingest into both Chroma and the BM25 index.
+
+        Args:
+            filepath: Absolute or relative path to the PDF file.
+            metadata: Extra fields forwarded to the underlying store.
+
+        Returns:
+            The generated document_id string.
+
+        Raises:
+            FileNotFoundError: If *filepath* does not exist.
+        """
+        from pypdf import PdfReader
+
+        path = Path(filepath)
+        if not path.exists():
+            raise FileNotFoundError(
+                f"ingest_pdf: file not found — {filepath!r}"
+            )
+        reader = PdfReader(str(path))
+        pages = [page.extract_text() or "" for page in reader.pages]
+        text = "\n\n".join(p for p in pages if p.strip())
+        return self.add_document(text, document_name=path.name, metadata=metadata)
+
     def add_document(
         self,
         text: str,
