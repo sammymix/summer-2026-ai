@@ -9,6 +9,8 @@ import json
 import logging
 import re
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "week2-streaming"))
@@ -65,6 +67,70 @@ class OrchestratorAgent:
         self._tool_functions: dict[str, callable] = {
             f"call_{w.name}": self._workers[w.name].run for w in workers
         }
+
+        self._tool_definitions.append({
+            "name": "call_workers_parallel",
+            "description": (
+                "Run multiple workers simultaneously and collect all results. "
+                "Use when independent sub-tasks can be executed in parallel."
+            ),
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "tasks": {
+                        "type": "array",
+                        "description": 'List of {"worker": str, "task": str} objects',
+                        "items": {"type": "object"},
+                    }
+                },
+                "required": ["tasks"],
+            },
+        })
+
+        self._executor = ThreadPoolExecutor(max_workers=5)
+
+    def shutdown(self) -> None:
+        """Shut down the thread pool executor."""
+        self._executor.shutdown(wait=True)
+
+    def run_parallel(self, tasks: list[dict]) -> dict[str, WorkerResult]:
+        """
+        Submit all tasks to the executor simultaneously and collect results.
+
+        Args:
+            tasks: List of dicts with keys "worker" (name) and "task" (str).
+
+        Returns:
+            Dict mapping worker_name → WorkerResult.
+
+        Raises:
+            ValueError: If any worker name is not registered.
+        """
+        for t in tasks:
+            if t["worker"] not in self._workers:
+                available = ", ".join(self._workers.keys())
+                raise ValueError(
+                    f"Unknown worker '{t['worker']}'. Available: {available}"
+                )
+
+        print(f"[PARALLEL] Started {len(tasks)} tasks")
+        start = time.monotonic()
+
+        future_to_worker: dict = {
+            self._executor.submit(self._workers[t["worker"]].run, t["task"]): t["worker"]
+            for t in tasks
+        }
+
+        results: dict[str, WorkerResult] = {}
+        for future in as_completed(future_to_worker):
+            worker_name = future_to_worker[future]
+            result: WorkerResult = future.result()
+            results[worker_name] = result
+            print(f"[PARALLEL] {worker_name} completed ({result.status})")
+
+        elapsed = time.monotonic() - start
+        print(f"[PARALLEL] All done in {elapsed:.2f}s")
+        return results
 
     # ------------------------------------------------------------------
     # System prompt
@@ -160,24 +226,44 @@ class OrchestratorAgent:
                     if verbose:
                         print(f"ACTION: {tool_name}('{task[:60]}')")
 
-                    fn = self._tool_functions.get(tool_name)
-                    if fn is not None:
-                        worker_result: WorkerResult = fn(task)
-                        workers_called.append(tool_name.replace("call_", "", 1))
+                    if tool_name == "call_workers_parallel":
+                        tasks_arg = json.loads(task)
+                        parallel_results = self.run_parallel(tasks_arg)
+                        for wname in parallel_results:
+                            workers_called.append(wname)
                         observation = json.dumps({
-                            "status": worker_result.status,
-                            "result": worker_result.result,
-                            "confidence": worker_result.confidence,
-                            "sources": worker_result.sources,
+                            wname: {
+                                "status": r.status,
+                                "result": r.result,
+                                "confidence": r.confidence,
+                                "sources": r.sources,
+                            }
+                            for wname, r in parallel_results.items()
                         })
                         if verbose:
                             print(
-                                f"OBSERVATION: status={worker_result.status}, "
-                                f"confidence={worker_result.confidence}"
+                                f"OBSERVATION: parallel results from "
+                                f"{list(parallel_results)}"
                             )
                     else:
-                        available = ", ".join(self._tool_functions.keys()) or "(none)"
-                        observation = f"Unknown worker '{tool_name}'. Available: {available}"
+                        fn = self._tool_functions.get(tool_name)
+                        if fn is not None:
+                            worker_result: WorkerResult = fn(task)
+                            workers_called.append(tool_name.replace("call_", "", 1))
+                            observation = json.dumps({
+                                "status": worker_result.status,
+                                "result": worker_result.result,
+                                "confidence": worker_result.confidence,
+                                "sources": worker_result.sources,
+                            })
+                            if verbose:
+                                print(
+                                    f"OBSERVATION: status={worker_result.status}, "
+                                    f"confidence={worker_result.confidence}"
+                                )
+                        else:
+                            available = ", ".join(self._tool_functions.keys()) or "(none)"
+                            observation = f"Unknown worker '{tool_name}'. Available: {available}"
 
                 history.append({"role": "assistant", "content": text})
                 history.append({"role": "user", "content": f"Worker result:\n{observation}"})

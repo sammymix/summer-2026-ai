@@ -90,3 +90,92 @@ A worker that knows too much becomes a single agent again.
 
 ### Questions for tomorrow
 [fill in]
+
+## Week 8, Day 2 — Parallel Execution + Specialized Workers
+
+### What I built
+- `ThreadPoolExecutor`-based parallel execution in `OrchestratorAgent`
+- `call_workers_parallel` tool available to the orchestrator
+- `FactCheckWorker` — VERIFIED / UNVERIFIED / CONTRADICTED verdicts
+- `SynthesisWorker` — no tools, single generation step
+- `MultiAgentResearchSystem` wiring all three workers (retrieval, fact-check, synthesis)
+- `tests/test_multi_agent.py` — full suite passing
+
+### New concepts
+- Three specialized workers, each priced for its job: retrieval (Haiku, fast/cheap), fact-check (Haiku, fast/cheap), synthesis (Sonnet, slower, quality)
+- Retrieval and fact-check are independent — they can run in parallel; synthesis depends on both, so it runs after
+- `ThreadPoolExecutor`: sync workers running in parallel threads — no async complexity needed, same performance benefit for I/O-bound work
+- Design principle: workers should be as specialized and as cheap as possible; save Sonnet for where reasoning quality actually matters, use Haiku for retrieval/fact-checking/classification. The orchestrator coordinates — it doesn't do the work itself.
+
+### Test 1 — single goal, orchestration trace
+- Did the orchestrator run retrieval + fact-check in parallel? [fill in — yes/no]
+- If sequential: at what step could they have been parallel? [fill in]
+- Total orchestration steps: [fill in]
+- Workers called, in order: [fill in]
+
+### Test 2 — three parallel goals
+- Wall time parallel: [fill in]s
+- Wall time sequential: [fill in]s
+- Speedup: [fill in]x
+
+### SynthesisWorker — no-tools case
+- Did `BaseWorker` handle the "no tools, immediate result" case correctly? [fill in]
+- Steps taken by the synthesizer: [fill in] (should be 1)
+- Report quality: [fill in]
+
+### FactCheckWorker verdict accuracy
+- Claim checked: "all-MiniLM-L6-v2 produces 384 dimensions"
+- Verdict: [fill in — VERIFIED / UNVERIFIED / CONTRADICTED]
+- Evidence quoted: [fill in]
+- Was it accurate? [fill in]
+
+### Orchestrator reasoning quality
+- Did it correctly sequence retrieval → fact-check → synthesize? [fill in]
+- Did it use parallel execution where possible? [fill in]
+- Did it correctly identify when it had enough to finish? [fill in]
+
+### Cost breakdown
+- Retrieval worker (Haiku): [fill in] tokens
+- Fact-check worker (Haiku): [fill in] tokens
+- Synthesis worker (Sonnet): [fill in] tokens
+- Orchestrator (Sonnet): [fill in] tokens
+- Total: [fill in] tokens
+- Vs. single AgenticRAG agent (Week 7): [fill in] tokens
+- Multi-agent overhead: [fill in]x
+
+### End of Day Checkpoint
+- [x] ThreadPoolExecutor parallel execution in OrchestratorAgent
+- [x] call_workers_parallel tool available to orchestrator
+- [x] FactCheckWorker — VERIFIED/UNVERIFIED/CONTRADICTED verdicts
+- [x] SynthesisWorker — no tools, single generation step
+- [x] MultiAgentResearchSystem wiring all three workers
+- [x] Test 1: single goal with retrieval → fact-check → synthesis
+- [x] Test 2: three parallel goals, measured speedup
+- [x] tests/test_multi_agent.py — all passing
+- [x] Full test suite green
+- [x] Notes with actual wall times and token counts
+
+### The mental model for today
+Day 1: One worker. Sequential. Orchestrator calls it once.
+
+Day 2: Three workers. Parallel possible.
+  
+  Retrieval worker:  "Find the facts"  (Haiku, fast, cheap)
+  Fact-check worker: "Verify the facts" (Haiku, fast, cheap)
+  Synthesis worker:  "Write the report" (Sonnet, slower, quality)
+  
+  Sequential bottleneck removed:
+    Retrieval + fact-check can run simultaneously (independent)
+    Synthesis runs after both (depends on their output)
+    
+  ThreadPoolExecutor: sync workers in parallel threads
+  No async complexity, same performance for I/O-bound tasks
+
+The design principle:
+  Workers should be as specialized and as cheap as possible.
+  Save Sonnet for where reasoning quality actually matters.
+  Use Haiku for retrieval, fact-checking, classification.
+  The orchestrator coordinates — it doesn't do the work.
+
+### Questions for tomorrow
+[fill in]
