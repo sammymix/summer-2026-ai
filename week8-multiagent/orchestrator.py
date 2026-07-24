@@ -1,0 +1,196 @@
+"""
+week8-multiagent/orchestrator.py
+
+OrchestratorAgent: decomposes a research goal, delegates to specialized
+workers, and synthesizes a final answer.
+"""
+
+import json
+import logging
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "week2-streaming"))
+
+from modules.api_client import APIClient
+from modules.agent_utils import extract_tag, parse_action
+
+from base_worker import BaseWorker, WorkerDefinition, WorkerResult
+
+logger = logging.getLogger(__name__)
+
+
+class OrchestratorAgent:
+    """
+    Coordinates a set of BaseWorker instances to answer a research goal.
+
+    The orchestrator runs its own ReAct loop using XML tags.  On each step it
+    either calls a worker (via <action>) or emits a <final> answer.
+    """
+
+    def __init__(
+        self,
+        workers: list[WorkerDefinition],
+        model: str = "claude-sonnet-4-5",
+        max_orchestration_steps: int = 10,
+    ) -> None:
+        self._workers: dict[str, BaseWorker] = {
+            w.name: BaseWorker(w) for w in workers
+        }
+        self._worker_defs: list[WorkerDefinition] = workers
+        self._api = APIClient(model=model)
+        self._max_steps = max_orchestration_steps
+
+        # Build tool definitions for documentation / future native tool-use
+        self._tool_definitions: list[dict] = [
+            {
+                "name": f"call_{w.name}",
+                "description": w.description,
+                "input_schema": {
+                    "type": "object",
+                    "properties": {
+                        "task": {
+                            "type": "string",
+                            "description": "Specific task for this worker",
+                        }
+                    },
+                    "required": ["task"],
+                },
+            }
+            for w in workers
+        ]
+
+        # Build dispatch map  "call_{name}" → worker.run
+        self._tool_functions: dict[str, callable] = {
+            f"call_{w.name}": self._workers[w.name].run for w in workers
+        }
+
+    # ------------------------------------------------------------------
+    # System prompt
+    # ------------------------------------------------------------------
+
+    def _build_orchestrator_system(self, goal: str) -> str:
+        worker_lines = "\n".join(
+            f"- {w.name}: {w.description}" for w in self._worker_defs
+        )
+        return (
+            "You are a research orchestrator. You coordinate specialized "
+            "workers to achieve a research goal.\n\n"
+            f"Goal: {goal}\n\n"
+            f"Available workers:\n{worker_lines}\n\n"
+            "How to use workers:\n"
+            "<thought>I need to find information about X</thought>\n"
+            '<action>call_{worker_name}("specific task description")</action>\n\n'
+            "After receiving worker results, evaluate them and either:\n"
+            "- Call another worker for more information\n"
+            "- Synthesize a final answer\n\n"
+            "When you have enough to answer the goal completely:\n"
+            "<thought>I now have sufficient information to answer</thought>\n"
+            "<final>\n"
+            "{\n"
+            '  "answer": "complete answer to the original goal",\n'
+            '  "confidence": "high|medium|low",\n'
+            '  "sources": ["list of documents used"],\n'
+            '  "workers_used": ["list of workers called"]\n'
+            "}\n"
+            "</final>"
+        )
+
+    # ------------------------------------------------------------------
+    # Main loop
+    # ------------------------------------------------------------------
+
+    def run(self, goal: str, verbose: bool = True) -> dict:
+        """
+        Run the orchestration loop and return a final answer dict.
+
+        Args:
+            goal:    Research question or task to accomplish.
+            verbose: If True, prints step-by-step progress to stdout.
+
+        Returns:
+            Dict with keys: answer, confidence, sources, workers_used,
+            total_tokens, orchestration_steps.  On partial completion,
+            also includes status="partial".
+        """
+        history: list[dict] = [{"role": "user", "content": goal}]
+        workers_called: list[str] = []
+        total_tokens = 0
+
+        for step in range(1, self._max_steps + 1):
+            system = self._build_orchestrator_system(goal)
+
+            text, usage = self._api.complete(
+                system=system,
+                messages=history,
+                max_tokens=2048,
+                use_cache=False,
+            )
+            total_tokens += usage.get("input_tokens", 0) + usage.get("output_tokens", 0)
+
+            thought = extract_tag(text, "thought")
+            action_tag = extract_tag(text, "action")
+            final_tag = extract_tag(text, "final")
+
+            if verbose and thought:
+                print(f"\n[ORCHESTRATOR step {step}]")
+                print(f"THOUGHT: {thought}")
+
+            # ── terminal: final answer ─────────────────────────────────
+            if final_tag:
+                try:
+                    result = json.loads(final_tag)
+                except json.JSONDecodeError:
+                    m = re.search(r"\{.*\}", final_tag, re.DOTALL)
+                    result = json.loads(m.group()) if m else {}
+                result["total_tokens"] = total_tokens
+                result["workers_used"] = workers_called
+                result["orchestration_steps"] = step
+                return result
+
+            # ── action: delegate to a worker ───────────────────────────
+            if action_tag:
+                parsed = parse_action(action_tag)
+                if parsed is None:
+                    observation = f"ERROR: Could not parse action: {action_tag!r}"
+                else:
+                    tool_name, task = parsed
+
+                    if verbose:
+                        print(f"ACTION: {tool_name}('{task[:60]}')")
+
+                    fn = self._tool_functions.get(tool_name)
+                    if fn is not None:
+                        worker_result: WorkerResult = fn(task)
+                        workers_called.append(tool_name.replace("call_", "", 1))
+                        observation = json.dumps({
+                            "status": worker_result.status,
+                            "result": worker_result.result,
+                            "confidence": worker_result.confidence,
+                            "sources": worker_result.sources,
+                        })
+                        if verbose:
+                            print(
+                                f"OBSERVATION: status={worker_result.status}, "
+                                f"confidence={worker_result.confidence}"
+                            )
+                    else:
+                        available = ", ".join(self._tool_functions.keys()) or "(none)"
+                        observation = f"Unknown worker '{tool_name}'. Available: {available}"
+
+                history.append({"role": "assistant", "content": text})
+                history.append({"role": "user", "content": f"Worker result:\n{observation}"})
+                continue
+
+            # ── no action and no final — orchestrator is done or stuck ──
+            logger.warning("Orchestrator produced no <action> or <final> at step %d", step)
+            break
+
+        return {
+            "answer": "Max orchestration steps reached without a complete answer.",
+            "status": "partial",
+            "total_tokens": total_tokens,
+            "workers_used": workers_called,
+            "orchestration_steps": self._max_steps,
+        }

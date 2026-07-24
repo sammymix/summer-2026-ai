@@ -865,3 +865,117 @@ Memory:      FactStore + MemoryStore from Week 6 ready to integrate
 
 Missing:     DocumentResearchAssistant that wires all of this together
              with the Week 6 memory system — that's Day 6's job
+
+## Week 7 Retrospective
+
+### What I built
+Day 1: RAGDocumentStore — chunking, embedding, Chroma storage
+Day 2: 5 chunking strategies + ChunkingEvaluator
+Day 3: BM25Index + HybridSearcher (RRF) + Reranker + AdvancedRAGPipeline
+Day 4: AgenticRAG — query decomposition, iterative retrieval
+Day 5: System review — 5 critical bugs fixed, PDF support added
+Day 6: DocumentResearchAssistant — full integration capstone
+
+### Demonstration results
+
+Session 1:
+  Multi-hop question steps: ___
+  Queries generated: ___
+  Answer complete? yes/no
+  Facts stored after session: ___
+
+Session 2:
+  /memory showed facts from session 1? yes/no
+  "What do I know about AI stack?" — answered from memory? yes/no
+  /documents showed previous docs? yes/no (should be NO — new process, RAG store separate)
+
+### The chunking evaluation winner (Day 2)
+Best strategy for ai_concepts.txt: ___
+Best chunk size: ___
+Did semantic chunking beat recursive? yes/no
+
+### Hybrid vs basic retrieval
+Retrieval score improvement: +___
+Best example of BM25 helping: ___
+
+### Agentic vs basic RAG
+Question that basic RAG answered wrong: ___
+Agentic RAG answer: ___
+
+### Bugs that mattered most
+1. chunk_id uuid4() — why it broke RRF: ___
+2. BM25 empty on rebuild — why it made hybrid search silent: ___
+3. Most surprising bug: ___
+
+### The Week 6 + Week 7 integration
+What Week 6 memory contributed to Week 7 capstone: ___
+Did the assistant get smarter between sessions? yes/no
+Evidence: ___
+
+### What Week 8 (multi-agent) changes
+Week 7: one agent, multiple retrieval steps
+Week 8: multiple agents, parallel research, orchestration
+The architectural shift: ___
+
+End of Day Checkpoint
+✅ Pre-build check: BM25 returns content (fix 3 confirmed)
+✅ research_assistant.py built — all commands working
+✅ add_document_file() added to HybridSearcher
+✅ Session 1: multi-hop question answered correctly (2+ steps)
+✅ Session 2: answered "AI stack" question from Week 6 memory
+✅ /memory shows facts from session 1 in session 2
+✅ tests/test_research_assistant.py — all passing
+✅ Full test suite green
+✅ Week 7 retrospective written with actual session data
+✅ week7-capstone tag pushed
+
+What Week 7 built
+Started: basic PDF Q&A from Week 4 (send whole doc, one shot)
+
+Ended: DocumentResearchAssistant
+  Ingestion:  PDF + TXT → recursive chunking → Chroma + BM25
+  Retrieval:  HybridSearcher (vector+BM25+RRF) → Haiku reranker
+  Generation: AgenticRAG → query decomposition → iterative search
+              → sufficiency evaluation → reformulation → answer
+  Memory:     FactStore + MemoryStore → cross-session learning
+  Interface:  /ingest, /documents, /search, /memory, /sources
+
+The multi-hop question that required connecting two documents:
+  Week 4: incomplete answer (missed the dimensions)
+  Week 7: complete answer in 2-4 retrieval steps with sources
+
+The cross-session knowledge retention:
+  Week 6: personal assistant remembers conversations
+  Week 7: research assistant remembers what it learned from docs
+  Together: an assistant that builds knowledge over time
+
+  End of Day Checkpoint
+✅ Pre-build check: BM25 returns content (fix 3 confirmed)
+✅ research_assistant.py built — all commands working
+✅ add_document_file() added to HybridSearcher
+✅ Session 1: multi-hop question answered correctly (2+ steps)
+✅ Session 2: answered "AI stack" question from Week 6 memory
+✅ /memory shows facts from session 1 in session 2
+✅ tests/test_research_assistant.py — all passing
+✅ Full test suite green
+✅ Week 7 retrospective written with actual session data
+✅ week7-capstone tag pushed
+What Week 7 built
+Started: basic PDF Q&A from Week 4 (send whole doc, one shot)
+
+Ended: DocumentResearchAssistant
+  Ingestion:  PDF + TXT → recursive chunking → Chroma + BM25
+  Retrieval:  HybridSearcher (vector+BM25+RRF) → Haiku reranker
+  Generation: AgenticRAG → query decomposition → iterative search
+              → sufficiency evaluation → reformulation → answer
+  Memory:     FactStore + MemoryStore → cross-session learning
+  Interface:  /ingest, /documents, /search, /memory, /sources
+
+The multi-hop question that required connecting two documents:
+  Week 4: incomplete answer (missed the dimensions)
+  Week 7: complete answer in 2-4 retrieval steps with sources
+
+The cross-session knowledge retention:
+  Week 6: personal assistant remembers conversations
+  Week 7: research assistant remembers what it learned from docs
+  Together: an assistant that builds knowledge over time

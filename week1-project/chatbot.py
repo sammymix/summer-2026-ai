@@ -1,14 +1,17 @@
 import os
 import sys
 import json
-import time
 import datetime
 from pathlib import Path
 
-import anthropic
-
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from modules.conversation_store import ConversationStore
+
+# week2-streaming/modules is where APIClient lives. Hyphenated directory names
+# can't be imported as packages (see CLAUDE.md known mistakes), so we add the
+# directory to sys.path and import the module directly.
+sys.path.insert(0, str(Path(__file__).parent.parent / "week2-streaming"))
+from modules.api_client import APIClient, APIError
 
 SYSTEM_PROMPT = (
     "You are a sharp startup technical advisor. Be direct and actionable. "
@@ -16,89 +19,40 @@ SYSTEM_PROMPT = (
     "max 3 paragraphs unless the user asks for more detail."
 )
 
-SYSTEM_BLOCK = [
-    {
-        "type": "text",
-        "text": SYSTEM_PROMPT,
-        "cache_control": {"type": "ephemeral"},
-    }
-]
-
-_INPUT_COST  = 3.00  / 1_000_000
-_OUTPUT_COST = 15.00 / 1_000_000
-_CACHE_WRITE = 3.75  / 1_000_000
-_CACHE_READ  = 0.30  / 1_000_000
-
 # UX: fail fast with a clear message instead of a cryptic SDK error on first call
 if not os.getenv("ANTHROPIC_API_KEY"):
     sys.exit("Error: ANTHROPIC_API_KEY is not set.")
 
-client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
+client = APIClient()
 
 
-def call_with_retry(history: list, max_retries: int = 3):
-    last_exc = None
-    for attempt in range(max_retries):
-        try:
-            # Reprint label on every attempt so output is never unlabeled after a retry
-            print("Assistant: ", end="", flush=True)
-            full_text = ""
-            with client.messages.stream(
-                model="claude-sonnet-4-5",
-                max_tokens=1024,
-                system=SYSTEM_BLOCK,
-                messages=history,
-            ) as stream:
-                for text in stream.text_stream:
-                    print(text, end="", flush=True)
-                    full_text += text
-                final = stream.get_final_message()
-                usage = final.usage
-            print()
-            return full_text, usage
-        except anthropic.RateLimitError as e:
-            last_exc = e
-            if attempt < max_retries - 1:
-                wait = 2 ** attempt
-                print(f"\n[Rate limited. Retrying in {wait}s...]")
-                time.sleep(wait)
-        except anthropic.APIStatusError as e:
-            if e.status_code == 529:
-                last_exc = e
-                if attempt < max_retries - 1:
-                    wait = 2 ** attempt
-                    print(f"\n[API overloaded (529). Retrying in {wait}s...]")
-                    time.sleep(wait)
-            else:
-                raise
-        except (anthropic.APIConnectionError, anthropic.APITimeoutError) as e:
-            last_exc = e
-            if attempt < max_retries - 1:
-                wait = 2 ** attempt
-                print(f"\n[Network error. Retrying in {wait}s...]")
-                time.sleep(wait)
-    raise RuntimeError(f"API call failed after {max_retries} retries.") from last_exc
+def call_stream(history: list) -> tuple[str, dict]:
+    """
+    Stream one turn through APIClient.
+
+    APIClient.stream() already retries with exponential backoff + jitter
+    internally (see api_client.py._retry_with_backoff), so no retry loop is
+    needed here — this function just consumes the generator. Per CLAUDE.md:
+    mid-stream retry isn't meaningful, only the initial connection is retried.
+    """
+    print("Assistant: ", end="", flush=True)
+    full_text = ""
+    usage = None
+    for item in client.stream(system=SYSTEM_PROMPT, messages=history):
+        if isinstance(item, str):
+            print(item, end="", flush=True)
+            full_text += item
+        else:
+            usage = item  # final {"type": "usage", ...} dict
+    print()
+    return full_text, usage
 
 
-def _turn_cost(input_tokens, output_tokens, cache_read, cache_creation):
-    return (
-        input_tokens     * _INPUT_COST
-        + output_tokens  * _OUTPUT_COST
-        + cache_read     * _CACHE_READ
-        + cache_creation * _CACHE_WRITE
-    )
-
-
-def print_usage(usage):
-    inp  = usage.input_tokens
-    out  = usage.output_tokens
-    cr   = getattr(usage, "cache_read_input_tokens",     0) or 0
-    cc   = getattr(usage, "cache_creation_input_tokens", 0) or 0
-    cost = _turn_cost(inp, out, cr, cc)
+def print_usage(usage: dict):
     print(
-        f"[tokens] input={inp} output={out} "
-        f"cache_read={cr} cache_creation={cc} "
-        f"total={inp + out} | est. cost=${cost:.6f}"
+        f"[tokens] input={usage['input_tokens']} output={usage['output_tokens']} "
+        f"cache_read={usage['cache_read_tokens']} cache_creation={usage['cache_write_tokens']} "
+        f"total={usage['total_tokens']} | est. cost=${usage['estimated_cost_usd']:.6f}"
     )
 
 
@@ -148,16 +102,15 @@ def cmd_cost(totals: dict):
     inp  = totals["input"]
     out  = totals["output"]
     cr   = totals["cache_read"]
-    cc   = totals["cache_creation"]
-    cost = _turn_cost(inp, out, cr, cc)
+    cw   = totals["cache_write"]
     print(
         f"Session totals:\n"
         f"  Input tokens:           {inp}\n"
         f"  Output tokens:          {out}\n"
         f"  Cache read tokens:      {cr}\n"
-        f"  Cache creation tokens:  {cc}\n"
+        f"  Cache creation tokens:  {cw}\n"
         f"  Total tokens:           {inp + out}\n"
-        f"  Estimated cost:         ${cost:.6f}"
+        f"  Estimated cost:         ${totals['cost']:.6f}"
     )
 
 
@@ -170,7 +123,7 @@ def main():
         sys.exit(f"Error: Could not initialize conversation store: {e}")
 
     history = []
-    totals  = {"input": 0, "output": 0, "cache_read": 0, "cache_creation": 0}
+    totals  = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0, "cost": 0.0}
 
     print("Startup Advisor ready. Type /help for commands.\n")
 
@@ -195,25 +148,26 @@ def main():
 
         history.append({"role": "user", "content": user_input})
 
-        # "Assistant: " label is now printed inside call_with_retry so it's reprinted on retry
+        # "Assistant: " label is printed inside call_stream. APIClient.stream()
+        # already retried internally before yielding anything, so a failure here
+        # means retries are exhausted — surface it and drop the turn.
         try:
-            full_text, usage = call_with_retry(history)
-        except Exception as e:
-            print(f"\n[Error: {e}]")
+            full_text, usage = call_stream(history)
+        except APIError as e:
+            print(f"\n[Error: {e.message}]")
             history.pop()
             continue
 
         history.append({"role": "assistant", "content": full_text})
 
-        inp = usage.input_tokens
-        out = usage.output_tokens
-        cr  = getattr(usage, "cache_read_input_tokens",     0) or 0
-        cc  = getattr(usage, "cache_creation_input_tokens", 0) or 0
+        inp = usage["input_tokens"]
+        out = usage["output_tokens"]
 
-        totals["input"]          += inp
-        totals["output"]         += out
-        totals["cache_read"]     += cr
-        totals["cache_creation"] += cc
+        totals["input"]       += inp
+        totals["output"]      += out
+        totals["cache_read"]  += usage["cache_read_tokens"]
+        totals["cache_write"] += usage["cache_write_tokens"]
+        totals["cost"]        += usage["estimated_cost_usd"]
 
         print_usage(usage)
 

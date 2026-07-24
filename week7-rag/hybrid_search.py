@@ -268,6 +268,62 @@ class HybridSearcher:
 
         return document_id
 
+    def add_document_file(self, filepath: str) -> str:
+        """
+        Ingest a file (PDF or TXT) into both Chroma and the BM25 index.
+
+        Delegates to RAGDocumentStore.ingest_file() which handles PDF
+        extraction automatically, then syncs the new chunks into BM25.
+
+        Args:
+            filepath: Absolute or relative path to the file.
+
+        Returns:
+            The generated document_id string.
+
+        Raises:
+            FileNotFoundError: If filepath does not exist.
+        """
+        document_id = self.document_store.ingest_file(filepath)
+
+        results = self.document_store._collection.get(
+            where={"document_id": {"$eq": document_id}},
+            include=["metadatas", "documents"],
+        )
+
+        new_chunks: list[DocumentChunk] = []
+        for i, chunk_id in enumerate(results["ids"]):
+            meta = results["metadatas"][i]
+            content = results["documents"][i]
+            new_chunks.append(
+                DocumentChunk(
+                    chunk_id=chunk_id,
+                    document_id=meta.get("document_id", ""),
+                    document_name=meta.get("document_name", ""),
+                    content=content,
+                    chunk_index=int(meta.get("chunk_index", 0)),
+                    start_char=int(meta.get("start_char", 0)),
+                    end_char=int(meta.get("end_char", 0)),
+                    metadata={
+                        kk: v
+                        for kk, v in meta.items()
+                        if kk
+                        not in {
+                            "document_id",
+                            "document_name",
+                            "chunk_index",
+                            "start_char",
+                            "end_char",
+                        }
+                    },
+                )
+            )
+
+        if new_chunks:
+            self.bm25_index.add_chunks(new_chunks)
+
+        return document_id
+
     def _rrf_fusion(
         self,
         vector_results: list[DocumentChunk],

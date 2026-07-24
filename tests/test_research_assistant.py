@@ -41,7 +41,18 @@ from executor import StepExecutor, StepResult       # noqa: E402
 from output_pipeline import (                       # noqa: E402
     OutputPipeline, ResearchReport, PipelineError,
 )
-from research_assistant import ResearchAssistant    # noqa: E402
+
+# Load via importlib so the week5 capstone module doesn't collide with the
+# same-named week7-rag/capstone/research_assistant.py that may already be
+# cached in sys.modules under the bare "research_assistant" key.
+_RA_PATH = _CAPSTONE / "research_assistant.py"
+_RA_KEY = "week5_capstone.research_assistant"
+if _RA_KEY not in sys.modules:
+    _ra_spec = importlib.util.spec_from_file_location(_RA_KEY, _RA_PATH)
+    _ra_mod = importlib.util.module_from_spec(_ra_spec)
+    sys.modules[_RA_KEY] = _ra_mod
+    _ra_spec.loader.exec_module(_ra_mod)
+ResearchAssistant = sys.modules[_RA_KEY].ResearchAssistant
 
 
 # ── helpers ────────────────────────────────────────────────────────────────────
@@ -642,7 +653,8 @@ class TestResearchAssistantAskHuman:
 
     def _make_assistant(self) -> ResearchAssistant:
         """Build a ResearchAssistant with all APIClient construction skipped."""
-        with patch("research_assistant.APIClient"):
+        _ra_mod = sys.modules["week5_capstone.research_assistant"]
+        with patch.object(_ra_mod, "APIClient"):
             assistant = ResearchAssistant()
         return assistant
 
@@ -683,7 +695,8 @@ class TestResearchAssistantAskHuman:
         )
         assistant.pipeline.run = MagicMock(return_value=self._fake_report())
 
-        with patch("research_assistant._ask_human", return_value="more detail"):
+        _ra_mod = sys.modules["week5_capstone.research_assistant"]
+        with patch.object(_ra_mod, "_ask_human", return_value="more detail"):
             assistant.research("ambiguous goal")
 
         assert assistant.planner.plan.call_count == 2
@@ -711,7 +724,8 @@ class TestResearchAssistantAskHuman:
         )
         assistant.pipeline.run = MagicMock(return_value=self._fake_report())
 
-        with patch("research_assistant._ask_human", return_value="use notes.txt"):
+        _ra_mod = sys.modules["week5_capstone.research_assistant"]
+        with patch.object(_ra_mod, "_ask_human", return_value="use notes.txt"):
             assistant.research("vague goal")
 
         second_call_goal = assistant.planner.plan.call_args_list[1][0][0]

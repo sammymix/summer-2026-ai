@@ -65,6 +65,12 @@ class DocChatRequest(BaseModel):
     session_id: int | None = None
 
 
+# Not wired to any route — /chat and /documents/{id}/chat both use
+# _sse_generator_tools() below (see CLAUDE.md architecture decisions). Kept
+# intentionally as the simpler "before tool use" reference implementation:
+# sync generator, APIClient.stream() directly, no tool loop. If this stops
+# being useful as a reference, delete it rather than let it silently rot —
+# don't let a route start calling it again without updating that same note.
 def _sse_generator(
     system: str,
     messages: list[dict],

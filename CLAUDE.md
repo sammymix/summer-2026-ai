@@ -278,3 +278,7 @@ week7-rag/
 - Agentic RAG stopping condition for repeated query must check 
   all_queries list not just last query — reformulation can 
   revisit queries from multiple steps ago
+  ## Known mistakes
+- tests/ already has test_research_assistant.py (Week 5 capstone)
+  New RAG assistant tests go in test_document_research_assistant.py
+  Always check for existing test files before creating new ones

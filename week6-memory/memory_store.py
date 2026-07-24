@@ -39,16 +39,20 @@ class MemoryStore:
         Args:
             collection_name: Name of the ChromaDB collection to use.
             persist_directory: Directory where ChromaDB persists data to disk.
+                Resolved to an absolute path to avoid CWD-relative issues
+                (see Known Mistakes in CLAUDE.md) — same fix already applied
+                to EpisodeStore and FactStore.
             embedding_model: sentence-transformers model name for embeddings.
         """
-        Path(persist_directory).mkdir(parents=True, exist_ok=True)
+        abs_dir = str(Path(persist_directory).resolve())
+        Path(abs_dir).mkdir(parents=True, exist_ok=True)
 
         try:
-            self._client = chromadb.PersistentClient(path=persist_directory)
+            self._client = chromadb.PersistentClient(path=abs_dir)
         except Exception as exc:
-            logger.error("MemoryStore failed to init ChromaDB at '%s': %s", persist_directory, exc)
+            logger.error("MemoryStore failed to init ChromaDB at '%s': %s", abs_dir, exc)
             raise MemoryInitError(
-                f"MemoryStore could not open ChromaDB at '{persist_directory}': {exc}"
+                f"MemoryStore could not open ChromaDB at '{abs_dir}': {exc}"
             ) from exc
         self._embedder = get_embedding_model(embedding_model)
         self._collection = self._client.get_or_create_collection(
@@ -58,7 +62,7 @@ class MemoryStore:
         logger.info(
             "MemoryStore ready — collection=%s persist=%s model=%s count=%d",
             collection_name,
-            persist_directory,
+            abs_dir,
             embedding_model,
             self._collection.count(),
         )

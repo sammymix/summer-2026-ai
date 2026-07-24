@@ -71,6 +71,7 @@ class APIClient:
         messages: list[dict],
         max_tokens: int = 1024,
         use_cache: bool = True,
+        stop_sequences: list[str] | None = None,
     ) -> tuple[str, dict]:
         """
         Make a standard (non-streaming) API call with retry logic.
@@ -80,6 +81,7 @@ class APIClient:
             messages: Conversation history in Anthropic message format.
             max_tokens: Maximum tokens to generate.
             use_cache: If True, attaches cache_control to the system block.
+            stop_sequences: Optional list of strings that stop generation early.
 
         Returns:
             (response_text, usage_dict) where usage_dict has keys:
@@ -89,12 +91,15 @@ class APIClient:
         system_block = self._build_system_block(system, use_cache)
 
         def _call() -> anthropic.types.Message:
-            return self._client.messages.create(
+            kwargs: dict = dict(
                 model=self.model,
                 max_tokens=max_tokens,
                 system=system_block,
                 messages=messages,
             )
+            if stop_sequences:
+                kwargs["stop_sequences"] = stop_sequences
+            return self._client.messages.create(**kwargs)
 
         response: anthropic.types.Message = self._retry_with_backoff(_call)
 
