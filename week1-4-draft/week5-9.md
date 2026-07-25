@@ -971,3 +971,478 @@ The design principle:
   Save Sonnet for where reasoning quality actually matters.
   Use Haiku for retrieval, fact-checking, classification.
   The orchestrator coordinates — it doesn't do the work.
+
+### Week 8, Day 3 — Orchestrator Prompt Engineering + Failure Handling + Multi-Agent Evals
+
+Days 1-2 built the architecture. Today you make it reliable. Three threads: getting the orchestrator to reason correctly about parallelism, handling worker failures without crashing the whole system, and building evaluation metrics specific to multi-agent systems.
+
+Morning (9–11am) — Theory: What makes orchestrator prompts different
+
+The orchestrator's unique challenges
+
+A chatbot system prompt shapes tone. An agent system prompt shapes a reasoning loop. An orchestrator system prompt must shape coordination decisions — when to parallelize, when to sequence, how to evaluate worker output quality, when to retry, when to synthesize.
+
+Chatbot prompt:      "Be helpful and concise."
+Agent prompt:        "Think step by step. Use tools when needed."
+Orchestrator prompt: "Decompose the goal. Run independent subtasks 
+                      in parallel. Evaluate worker results critically.
+                      Synthesize only when you have sufficient coverage."
+
+The orchestrator prompt is the hardest to write because it must communicate:
+
+1. When to parallelize vs sequence
+2. How to evaluate worker result quality
+3. When enough information is "enough"
+4. How to handle partial or failed results
+5. How to structure the final synthesis task
+
+The parallelism reasoning problem
+
+From Day 2's observation: the orchestrator often called workers sequentially even when they could have been parallel. Why?
+
+The orchestrator sees:
+  "I need to find the embedding model AND verify its dimensions."
+
+Sequential reasoning (common):
+  "Step 1: find the model name.
+   Step 2: now that I know the model, verify its dimensions."
+   
+Parallel reasoning (what you want):
+  "Finding the model name and verifying dimensions are independent
+   searches. I can run both simultaneously."
+
+The problem: sequential reasoning is the natural default. The orchestrator needs explicit instruction to think about independence.
+
+The fix: dependency analysis instruction
+
+Add a mandatory planning step to the orchestrator's system prompt:
+
+Before calling any workers, perform dependency analysis:
+1. List all subtasks needed to achieve the goal
+2. For each subtask, identify: does it depend on another subtask's output?
+3. Group independent subtasks together → run these in parallel
+4. Sequence dependent subtasks → run these after their dependencies
+
+Always prefer parallel execution for independent subtasks.
+
+This forces the orchestrator to think about dependencies explicitly before acting.
+
+Failure handling — the four failure modes
+
+Mode 1: Worker returns status="failure"
+  The worker crashed or hit an unrecoverable error.
+  Response: retry with a different task description, or
+            skip and note the gap in final synthesis
+
+Mode 2: Worker returns status="partial"  
+  Max steps reached, result is incomplete.
+  Response: accept partial result and note uncertainty, or
+            retry with a more specific task description
+
+Mode 3: Worker returns status="success" but low confidence
+  The worker found something but isn't sure it's right.
+  Response: call fact_checker to verify, or
+            include in synthesis with appropriate hedging
+
+Mode 4: Worker returns contradictory results
+  Two workers found conflicting information.
+  Response: call fact_checker to adjudicate, or
+            include both with note that sources conflict
+
+The orchestrator needs explicit instructions for each mode — otherwise it defaults to accepting any result and synthesizing confidently regardless of quality.
+
+Multi-agent evaluation — what's different from single-agent evals
+
+Week 5 Day 3 built agent evals that measured:
+
+Did it call the right tool?
+Did it answer the goal?
+
+Multi-agent evals need additional dimensions:
+
+1. COORDINATION QUALITY
+   Did the orchestrator use parallel execution when it should?
+   Did it correctly sequence dependent tasks?
+
+2. WORKER UTILIZATION
+   Were the right workers called for each subtask?
+   Were any workers called unnecessarily?
+
+3. RESULT INTEGRATION
+   Did the synthesizer correctly combine all worker outputs?
+   Were gaps from failed workers noted in the final answer?
+
+4. EFFICIENCY
+   How many total tokens did the system use?
+   How many orchestration steps were needed?
+   Could the same result be achieved with fewer calls?
+
+5. GRACEFUL DEGRADATION
+   When a worker failed, did the system recover?
+   Was the failure communicated in the final output?
+Late Morning (11am–1pm) — Build: Production orchestrator prompt
+Read week8-multiagent/orchestrator.py's 
+_build_orchestrator_system() method.
+
+The current system prompt causes sequential execution 
+even for independent subtasks.
+
+Rewrite _build_orchestrator_system() with a production-grade 
+prompt that enforces:
+
+1. MANDATORY DEPENDENCY ANALYSIS (before any action):
+   "Before calling any workers, output a dependency analysis:
+   <analysis>
+   Subtasks needed:
+   1. [subtask]: depends on [none | subtask N]
+   2. [subtask]: depends on [none | subtask N]
+   
+   Parallel group 1 (no dependencies): subtasks X, Y
+   Sequential after group 1: subtask Z
+   </analysis>
+   
+   Then execute according to your dependency analysis."
+
+2. PARALLEL EXECUTION PREFERENCE:
+   "Use call_workers_parallel whenever two or more subtasks 
+    have no dependency on each other. Sequential calls are 
+    only appropriate when subtask B genuinely requires 
+    subtask A's output to proceed."
+
+3. WORKER RESULT EVALUATION:
+   "After each worker result, evaluate:
+   - status: success/partial/failure?
+   - confidence: high/medium/low?
+   - If partial or low confidence: decide whether to retry
+     or proceed with uncertainty noted
+   - If failure: decide whether to retry or skip"
+
+4. SUFFICIENCY CHECK:
+   "Before synthesizing, verify:
+   - Have I gathered information for ALL parts of the goal?
+   - Are there any critical gaps or low-confidence findings?
+   - If yes: call additional workers before synthesizing
+   - Only call synthesizer when you have high confidence 
+     coverage of the full goal"
+
+5. FAILURE COMMUNICATION:
+   "If any subtask failed or returned low confidence:
+   - Note this explicitly in the synthesis task
+   - The synthesizer must acknowledge gaps in the final report"
+
+The system prompt must still be under 800 tokens.
+Use XML tags throughout for structure.
+
+Show me the complete rewritten method before applying.
+
+Test the new prompt against yesterday's Test 1:
+
+bash
+python week8-multiagent/research_system.py
+
+Watch the orchestration trace. Specifically look for:
+
+Does a <analysis> block appear before the first action?
+Does the orchestrator use call_workers_parallel for retrieval + fact-check?
+How many fewer sequential steps does it take?
+Afternoon (2–4pm) — Build: Failure handling + recovery
+
+Step 1: Add retry logic to BaseWorker
+
+Read week8-multiagent/base_worker.py.
+
+Add retry capability:
+
+Update BaseWorker constructor to accept:
+  max_retries: int = 2
+
+Add method: run_with_retry(task: str) -> WorkerResult:
+  For attempt in range(max_retries + 1):
+    result = run(task)
+    
+    if result.status == "success":
+      return result
+    
+    if attempt < max_retries:
+      # Build a correction task that explains what went wrong
+      retry_task = (
+        f"Previous attempt failed with status: {result.status}\n"
+        f"Original task: {task}\n"
+        f"Please try again with a more focused approach. "
+        f"If the information is not available, explicitly "
+        f"return status='failure' with a clear explanation."
+      )
+      print(f"  [RETRY] {definition.name} attempt {attempt+2}/{max_retries+1}")
+      task = retry_task
+  
+  return result  # return last result after all retries exhausted
+
+Show me the diff before writing.
+
+Step 2: Add failure injection for testing
+
+Create week8-multiagent/failure_test.py.
+
+Build a deliberately flaky worker:
+
+flaky_call_count = 0
+
+def flaky_search(query: str) -> str:
+    global flaky_call_count
+    flaky_call_count += 1
+    if flaky_call_count % 3 != 0:  # fails 2 out of 3 times
+        raise RuntimeError(f"Simulated API failure (call {flaky_call_count})")
+    return f"Search results for: {query} — found relevant information."
+
+flaky_worker_def = WorkerDefinition(
+    name="flaky_retrieval",
+    description="A retrieval worker that sometimes fails (for testing)",
+    system_prompt="You are a retrieval worker.",
+    tools=[{"name": "search", "description": "Search docs",
+            "input_schema": {"type": "object",
+                             "properties": {"query": {"type": "string"}},
+                             "required": ["query"]}}],
+    tool_functions={"search": flaky_search},
+    model="claude-haiku-4-5",
+    max_steps=3
+)
+
+Test 1: run_with_retry on the flaky worker
+  worker = BaseWorker(flaky_worker_def)
+  result = worker.run_with_retry("Find information about RAG")
+  Print: status, attempts needed, final result
+
+Test 2: orchestrator with flaky worker in the mix
+  Create orchestrator with [flaky_worker_def, synthesis_def]
+  Run a research goal
+  Confirm: orchestrator handles the failure gracefully
+  Confirm: final answer acknowledges the partial information
+
+Print: "Flaky worker succeeded after N attempts"
+       OR "Flaky worker failed after N retries, orchestrator recovered"
+
+Show me the complete file before writing.
+
+Run it:
+
+bash
+python week8-multiagent/failure_test.py
+
+This directly tests the failure recovery you care about for production use.
+
+Step 3: Add orchestrator-level failure handling
+
+Read week8-multiagent/orchestrator.py's run() method.
+
+Add failure handling for worker results:
+
+When a worker result has status != "success":
+  1. Log the failure clearly:
+     print(f"  [WARNING] {worker_name} returned status={result.status}")
+  
+  2. Add failure context to the observation:
+     observation = json.dumps({
+       "status": result.status,
+       "result": result.result,
+       "confidence": result.confidence,
+       "failure_note": "This worker did not fully complete its task. 
+                        Consider retrying or noting this gap."
+     })
+  
+  3. Track failed workers:
+     self._failed_workers.append(worker_name)
+
+In the final result dict, add:
+  "failed_workers": self._failed_workers,
+  "degraded": len(self._failed_workers) > 0
+
+Show me the diff before writing.
+Late Afternoon (4–5pm) — Build: Multi-agent eval suite
+Read week8-multiagent/orchestrator.py and 
+week8-multiagent/research_system.py.
+
+Create week8-multiagent/agent_eval.py — evaluation 
+framework for multi-agent systems.
+
+Dataclass: MultiAgentEvalCase
+  goal: str
+  expected_workers_called: list[str]    (subset — must be called)
+  expected_parallel: bool               (should parallel be used?)
+  expected_answer_contains: list[str]   (keywords in final answer)
+  max_acceptable_steps: int = 10
+  max_acceptable_tokens: int = 5000
+
+Dataclass: MultiAgentEvalResult
+  goal: str
+  passed: bool
+  workers_called: list[str]
+  used_parallel: bool
+  answer_quality: float      (0.0-1.0 based on keyword coverage)
+  steps_taken: int
+  total_tokens: int
+  failed_workers: list[str]
+  degraded: bool
+  failure_reasons: list[str]
+
+Class: MultiAgentEvaluator
+
+Constructor:
+  MultiAgentEvaluator(research_system: MultiAgentResearchSystem)
+
+method: evaluate(
+    eval_cases: list[MultiAgentEvalCase]
+) -> dict:
+
+  For each case:
+    result = research_system.research(case.goal, verbose=False)
+    
+    Score:
+    - workers_called_score: did all expected workers get called?
+      (1.0 if all present, partial credit for subset)
+    - parallel_score: if expected_parallel, did system use parallel?
+      (1.0 or 0.0)
+    - answer_quality: fraction of expected keywords in answer
+      (case-insensitive substring match)
+    - efficiency_score: 1.0 if under max_steps and max_tokens,
+      scaled down proportionally if over
+    
+    overall_pass = (
+      workers_called_score >= 0.8 AND
+      answer_quality >= 0.7 AND
+      not (case.expected_parallel and not result.get("used_parallel"))
+    )
+    
+  Return:
+  {
+    "total": int,
+    "passed": int,
+    "pass_rate": float,
+    "results": list[MultiAgentEvalResult],
+    "avg_tokens": float,
+    "avg_steps": float,
+    "parallel_usage_rate": float,
+    "degraded_rate": float
+  }
+
+Build 5 eval cases using your test documents:
+
+Case 1 — requires retrieval + synthesis:
+  goal: "What is RAG and what are its main components?"
+  expected_workers: ["retrieval", "synthesizer"]
+  expected_parallel: False  (synthesis depends on retrieval)
+  expected_answer_contains: ["retrieval", "augmented", "generation", "chunks"]
+
+Case 2 — requires retrieval + fact-check (parallel possible):
+  goal: "Does this project use all-MiniLM-L6-v2 and does it produce 384 dimensions?"
+  expected_workers: ["retrieval", "fact_checker"]
+  expected_parallel: True  (both searches are independent)
+  expected_answer_contains: ["all-MiniLM-L6-v2", "384"]
+
+Case 3 — requires all three workers:
+  goal: "What vector database does this project use, verify it's Chroma, and summarize its configuration."
+  expected_workers: ["retrieval", "fact_checker", "synthesizer"]
+  expected_parallel: True  (retrieval + fact-check can be parallel)
+  expected_answer_contains: ["chroma", "vector"]
+
+Case 4 — tests "not in documents" handling:
+  goal: "What is the project's monthly revenue?"
+  expected_workers: ["retrieval"]
+  expected_parallel: False
+  expected_answer_contains: ["not", "available"]  # some form of "not found"
+
+Case 5 — efficiency test (simple question):
+  goal: "What Python testing framework is used?"
+  expected_workers: ["retrieval"]
+  expected_parallel: False
+  expected_answer_contains: ["pytest"]
+  max_acceptable_steps: 4  # should be fast and simple
+
+Run the evaluation and print results table.
+Show me the complete file before writing.
+
+Run it:
+
+bash
+python week8-multiagent/agent_eval.py
+
+Target: 4/5 passing. Case 4 ("not in documents") is the hardest — the orchestrator may hallucinate an answer rather than report unavailability.
+
+Notes and commit
+
+month2/week8-notes.md:
+
+markdown
+## Week 8, Day 3 — Orchestrator Prompt + Failure Handling + Evals
+
+### Parallelism improvement
+Before new prompt:
+  Did orchestrator use parallel? yes/no
+  Sequential steps for retrieval+factcheck: ___
+
+After new prompt:
+  Did orchestrator use parallel? yes/no
+  Dependency analysis appeared in trace? yes/no
+  Steps saved: ___
+
+### Failure test results
+Flaky worker failure rate: 2/3 calls
+Retry succeeded on attempt: ___
+Orchestrator final answer quality with flaky worker: ___
+
+### Multi-agent eval results
+Case 1 (RAG explanation):   pass/fail — answer quality: ___
+Case 2 (parallel factcheck): pass/fail — used parallel: yes/no
+Case 3 (all three workers): pass/fail — all workers called: yes/no
+Case 4 (not in docs):       pass/fail — hallucinated? yes/no
+Case 5 (simple, efficient): pass/fail — steps: ___ (max 4)
+
+Overall: ___/5 passing
+
+### Token efficiency vs Week 7 single agent
+Same question, both systems:
+  Week 7 AgenticRAG: ___ tokens
+  Week 8 OrchestratorAgent: ___ tokens
+  Overhead: ___x
+  Quality difference: ___
+
+### When multi-agent is worth the overhead
+[your honest conclusion from the data]
+
+### The orchestrator failure mode I didn't anticipate
+[something you observed in the traces that wasn't in the theory]
+bash
+pytest tests/ -v --tb=short
+git add -A
+git commit -m "feat(week8): orchestrator parallelism prompt, retry logic, failure handling, multi-agent eval suite"
+End of Day Checkpoint
+✅ New orchestrator system prompt with dependency analysis
+✅ Orchestrator uses call_workers_parallel more consistently
+✅ BaseWorker.run_with_retry() with correction task on retry
+✅ failure_test.py — flaky worker handled gracefully
+✅ Orchestrator tracks failed_workers in final result
+✅ agent_eval.py — 5 cases, pass/fail metrics
+✅ Parallel usage rate measured in eval output
+✅ Full test suite green
+✅ Notes with actual parallelism improvement data
+The mental model for today
+Day 1: Orchestrator calls workers sequentially (safe default)
+Day 2: Parallel execution possible but not reliably used
+Day 3: Orchestrator prompted to think about dependencies
+        explicitly before acting
+
+The dependency analysis pattern:
+  "Are subtasks A and B independent?" → yes → parallelize
+  "Does B need A's output?" → yes → sequence
+
+Failure handling hierarchy:
+  1. Retry with corrected task (cheapest fix)
+  2. Accept partial result with noted uncertainty
+  3. Call different worker to compensate
+  4. Acknowledge gap in final synthesis
+
+Multi-agent evals measure what single-agent evals miss:
+  Did coordination happen correctly?
+  Did parallel execution fire when it should?
+  Did the system degrade gracefully on worker failure?
+
+Tomorrow (Day 4) is the Week 8 system review and capstone spec — cold audit of the full multi-agent stack, fixing inconsistencies before the capstone build, and designing the Week 8 capstone: a parallel research system that simultaneously investigates multiple aspects of a topic and synthesizes a comprehensive report. Say "Week 8, Day 4" when you're ready.

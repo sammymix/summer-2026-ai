@@ -179,3 +179,80 @@ The design principle:
 
 ### Questions for tomorrow
 [fill in]
+
+## Week 8, Day 3 — Orchestrator Prompt + Failure Handling + Evals
+
+### Parallelism improvement
+Before new prompt:
+  Did orchestrator use parallel? yes/no
+  Sequential steps for retrieval+factcheck: ___
+
+After new prompt:
+  Did orchestrator use parallel? yes/no
+  Dependency analysis appeared in trace? yes/no
+  Steps saved: ___
+
+### Failure test results
+Flaky worker failure rate: 2/3 calls
+Retry succeeded on attempt: ___
+Orchestrator final answer quality with flaky worker: ___
+
+### Multi-agent eval results
+Case 1 (RAG explanation):   pass/fail — answer quality: ___
+Case 2 (parallel factcheck): pass/fail — used parallel: yes/no
+Case 3 (all three workers): pass/fail — all workers called: yes/no
+Case 4 (not in docs):       pass/fail — hallucinated? yes/no
+Case 5 (simple, efficient): pass/fail — steps: ___ (max 4)
+
+Overall: ___/5 passing
+
+### Token efficiency vs Week 7 single agent
+Same question, both systems:
+  Week 7 AgenticRAG: ___ tokens
+  Week 8 OrchestratorAgent: ___ tokens
+  Overhead: ___x
+  Quality difference: ___
+
+### When multi-agent is worth the overhead
+[your honest conclusion from the data]
+
+### The orchestrator failure mode I didn't anticipate
+[something you observed in the traces that wasn't in the theory]
+bash
+pytest tests/ -v --tb=short
+git add -A
+git commit -m "feat(week8): orchestrator parallelism prompt, retry logic, failure handling, multi-agent eval suite"
+
+### End of Day Checkpoint
+✅ New orchestrator system prompt with dependency analysis
+✅ Orchestrator uses call_workers_parallel more consistently
+✅ BaseWorker.run_with_retry() with correction task on retry
+✅ failure_test.py — flaky worker handled gracefully
+✅ Orchestrator tracks failed_workers in final result
+✅ agent_eval.py — 5 cases, pass/fail metrics
+✅ Parallel usage rate measured in eval output
+✅ Full test suite green
+✅ Notes with actual parallelism improvement data
+
+### The mental model for today
+Day 1: Orchestrator calls workers sequentially (safe default)
+Day 2: Parallel execution possible but not reliably used
+Day 3: Orchestrator prompted to think about dependencies
+        explicitly before acting
+
+The dependency analysis pattern:
+  "Are subtasks A and B independent?" → yes → parallelize
+  "Does B need A's output?" → yes → sequence
+
+Failure handling hierarchy:
+  1. Retry with corrected task (cheapest fix)
+  2. Accept partial result with noted uncertainty
+  3. Call different worker to compensate
+  4. Acknowledge gap in final synthesis
+
+Multi-agent evals measure what single-agent evals miss:
+  Did coordination happen correctly?
+  Did parallel execution fire when it should?
+  Did the system degrade gracefully on worker failure?
+
+Tomorrow (Day 4) is the Week 8 system review and capstone spec — cold audit of the full multi-agent stack, fixing inconsistencies before the capstone build, and designing the Week 8 capstone: a parallel research system that simultaneously investigates multiple aspects of a topic and synthesizes a comprehensive report. Say "Week 8, Day 4" when you're ready.

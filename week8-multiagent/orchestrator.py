@@ -63,9 +63,9 @@ class OrchestratorAgent:
             for w in workers
         ]
 
-        # Build dispatch map  "call_{name}" → worker.run
+        # Build dispatch map  "call_{name}" → worker.run_with_retry
         self._tool_functions: dict[str, callable] = {
-            f"call_{w.name}": self._workers[w.name].run for w in workers
+            f"call_{w.name}": self._workers[w.name].run_with_retry for w in workers
         }
 
         self._tool_definitions.append({
@@ -88,6 +88,7 @@ class OrchestratorAgent:
         })
 
         self._executor = ThreadPoolExecutor(max_workers=5)
+        self._failed_workers: list[str] = []
 
     def shutdown(self) -> None:
         """Shut down the thread pool executor."""
@@ -138,30 +139,72 @@ class OrchestratorAgent:
 
     def _build_orchestrator_system(self, goal: str) -> str:
         worker_lines = "\n".join(
-            f"- {w.name}: {w.description}" for w in self._worker_defs
+            f"  <worker name='{w.name}'>{w.description}</worker>"
+            for w in self._worker_defs
         )
-        return (
-            "You are a research orchestrator. You coordinate specialized "
-            "workers to achieve a research goal.\n\n"
-            f"Goal: {goal}\n\n"
-            f"Available workers:\n{worker_lines}\n\n"
-            "How to use workers:\n"
-            "<thought>I need to find information about X</thought>\n"
-            '<action>call_{worker_name}("specific task description")</action>\n\n'
-            "After receiving worker results, evaluate them and either:\n"
-            "- Call another worker for more information\n"
-            "- Synthesize a final answer\n\n"
-            "When you have enough to answer the goal completely:\n"
-            "<thought>I now have sufficient information to answer</thought>\n"
-            "<final>\n"
-            "{\n"
-            '  "answer": "complete answer to the original goal",\n'
-            '  "confidence": "high|medium|low",\n'
-            '  "sources": ["list of documents used"],\n'
-            '  "workers_used": ["list of workers called"]\n'
-            "}\n"
-            "</final>"
-        )
+        return f"""<role>Research orchestrator. Decompose the goal, delegate to workers, synthesize findings.</role>
+
+<constraint>You have NO direct knowledge of the project documents. Every factual claim
+in your final answer MUST come from a worker result received in this conversation.
+Never answer from prior knowledge — always call workers first.</constraint>
+
+<goal>{goal}</goal>
+
+<workers>
+{worker_lines}
+</workers>
+
+<step name="1_dependency_analysis">
+Before calling any workers, output:
+<analysis>
+Subtasks needed:
+1. [subtask]: depends on [none | subtask N]
+2. [subtask]: depends on [none | subtask N]
+
+Parallel group 1 (no dependencies): subtasks X, Y
+Sequential after group 1: subtask Z
+</analysis>
+Then execute according to your dependency analysis.
+</step>
+
+<step name="2_execution">
+PREFER call_workers_parallel whenever two or more subtasks have no dependency on each other.
+Sequential calls are only appropriate when subtask B genuinely requires subtask A's output.
+Single: <action>call_WORKERNAME("task")</action>
+Parallel: <action>call_workers_parallel('[{{"worker":"name","task":"..."}}]')</action>
+</step>
+
+<step name="3_evaluate_results">
+After each worker result, assess:
+- status: success / partial / failure
+- confidence: high / medium / low
+- partial or low confidence: retry or proceed with uncertainty noted
+- failure: retry or skip and mark the gap
+</step>
+
+<step name="4_sufficiency_check">
+Before synthesizing, verify:
+- Have I gathered information for ALL parts of the goal?
+- Are there critical gaps or low-confidence findings?
+- If yes: call additional workers before synthesizing.
+- Only call synthesizer when coverage of the full goal is high-confidence.
+</step>
+
+<step name="5_final_answer">
+When sufficient, emit:
+<thought>brief reasoning</thought>
+<final>
+{{
+  "answer": "complete answer to the goal",
+  "confidence": "high|medium|low",
+  "gaps": ["failed or low-confidence subtasks, or empty list"],
+  "sources": ["documents used"],
+  "workers_used": ["workers called"]
+}}
+</final>
+If any subtask failed or returned low confidence, set confidence accordingly
+and populate gaps — the synthesizer must acknowledge these explicitly.
+</step>"""
 
     # ------------------------------------------------------------------
     # Main loop
@@ -180,7 +223,21 @@ class OrchestratorAgent:
             total_tokens, orchestration_steps.  On partial completion,
             also includes status="partial".
         """
-        history: list[dict] = [{"role": "user", "content": goal}]
+        self._failed_workers = []
+        used_parallel = False
+        history: list[dict] = [
+            {"role": "user", "content": goal},
+            # Pre-fill: forces the model to open with dependency analysis.
+            # No trailing whitespace — API rejects it.
+            {"role": "assistant", "content": "<analysis>\nSubtasks needed:"},
+            # Follow-up: after the model completes its analysis in turn 1,
+            # this turn blocks it from jumping straight to <final>.
+            {"role": "user", "content": (
+                "Good. Your analysis is noted. "
+                "Now execute it — call the workers. "
+                "Do NOT answer from prior knowledge."
+            )},
+        ]
         workers_called: list[str] = []
         total_tokens = 0
 
@@ -213,6 +270,9 @@ class OrchestratorAgent:
                 result["total_tokens"] = total_tokens
                 result["workers_used"] = workers_called
                 result["orchestration_steps"] = step
+                result["failed_workers"] = self._failed_workers
+                result["degraded"] = len(self._failed_workers) > 0
+                result["used_parallel"] = used_parallel
                 return result
 
             # ── action: delegate to a worker ───────────────────────────
@@ -228,18 +288,30 @@ class OrchestratorAgent:
 
                     if tool_name == "call_workers_parallel":
                         tasks_arg = json.loads(task)
+                        if len(tasks_arg) >= 2:
+                            used_parallel = True
                         parallel_results = self.run_parallel(tasks_arg)
                         for wname in parallel_results:
                             workers_called.append(wname)
-                        observation = json.dumps({
-                            wname: {
-                                "status": r.status,
-                                "result": r.result,
-                                "confidence": r.confidence,
-                                "sources": r.sources,
-                            }
-                            for wname, r in parallel_results.items()
-                        })
+                        obs_dict = {}
+                        for wname, r in parallel_results.items():
+                            if r.status != "success":
+                                print(f"  [WARNING] {wname} returned status={r.status}")
+                                self._failed_workers.append(wname)
+                                obs_dict[wname] = {
+                                    "status": r.status,
+                                    "result": r.result,
+                                    "confidence": r.confidence,
+                                    "failure_note": "This worker did not fully complete its task. Consider retrying or noting this gap.",
+                                }
+                            else:
+                                obs_dict[wname] = {
+                                    "status": r.status,
+                                    "result": r.result,
+                                    "confidence": r.confidence,
+                                    "sources": r.sources,
+                                }
+                        observation = json.dumps(obs_dict)
                         if verbose:
                             print(
                                 f"OBSERVATION: parallel results from "
@@ -248,14 +320,25 @@ class OrchestratorAgent:
                     else:
                         fn = self._tool_functions.get(tool_name)
                         if fn is not None:
+                            worker_name = tool_name.replace("call_", "", 1)
                             worker_result: WorkerResult = fn(task)
-                            workers_called.append(tool_name.replace("call_", "", 1))
-                            observation = json.dumps({
-                                "status": worker_result.status,
-                                "result": worker_result.result,
-                                "confidence": worker_result.confidence,
-                                "sources": worker_result.sources,
-                            })
+                            workers_called.append(worker_name)
+                            if worker_result.status != "success":
+                                print(f"  [WARNING] {worker_name} returned status={worker_result.status}")
+                                self._failed_workers.append(worker_name)
+                                observation = json.dumps({
+                                    "status": worker_result.status,
+                                    "result": worker_result.result,
+                                    "confidence": worker_result.confidence,
+                                    "failure_note": "This worker did not fully complete its task. Consider retrying or noting this gap.",
+                                })
+                            else:
+                                observation = json.dumps({
+                                    "status": worker_result.status,
+                                    "result": worker_result.result,
+                                    "confidence": worker_result.confidence,
+                                    "sources": worker_result.sources,
+                                })
                             if verbose:
                                 print(
                                     f"OBSERVATION: status={worker_result.status}, "
@@ -279,4 +362,7 @@ class OrchestratorAgent:
             "total_tokens": total_tokens,
             "workers_used": workers_called,
             "orchestration_steps": self._max_steps,
+            "failed_workers": self._failed_workers,
+            "degraded": len(self._failed_workers) > 0,
+            "used_parallel": used_parallel,
         }

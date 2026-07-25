@@ -91,9 +91,10 @@ class BaseWorker:
       4. If neither tag appears, prompts Claude to continue.
     """
 
-    def __init__(self, definition: WorkerDefinition) -> None:
+    def __init__(self, definition: WorkerDefinition, max_retries: int = 2) -> None:
         self._def = definition
         self._api = APIClient(model=definition.model)
+        self._max_retries = max_retries
 
     def run(self, task: str) -> WorkerResult:
         """
@@ -185,6 +186,46 @@ class BaseWorker:
                 tokens_used=total_input + total_output,
                 worker_name=self._def.name,
             )
+
+    def run_with_retry(self, task: str) -> WorkerResult:
+        """
+        Run the task, retrying on non-success up to self._max_retries times.
+
+        Each retry reformulates the task to tell the worker what went wrong
+        and asks it to try a more focused approach.  The last result is
+        returned regardless of status once retries are exhausted.
+
+        Args:
+            task: Natural-language task description for this worker.
+
+        Returns:
+            WorkerResult from the first successful attempt, or the final
+            attempt's result if all retries fail.
+        """
+        current_task = task
+        result: WorkerResult | None = None
+
+        for attempt in range(self._max_retries + 1):
+            result = self.run(current_task)
+
+            if result.status == "success":
+                return result
+
+            if attempt < self._max_retries:
+                print(
+                    f"  [RETRY] {self._def.name} "
+                    f"attempt {attempt + 2}/{self._max_retries + 1} "
+                    f"(prev status: {result.status})"
+                )
+                current_task = (
+                    f"Previous attempt failed with status: {result.status}\n"
+                    f"Original task: {task}\n"
+                    f"Please try again with a more focused approach. "
+                    f"If the information is not available, explicitly "
+                    f"return status='failure' with a clear explanation."
+                )
+
+        return result  # type: ignore[return-value]  # always set after loop
 
     def _execute_tool(self, action_text: str) -> str:
         """
