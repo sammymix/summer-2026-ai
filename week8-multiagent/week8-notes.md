@@ -292,3 +292,93 @@ Tomorrow (Day 5): Build the capstone
 Days 6-7: Test, review, retrospective
 
 Tomorrow (Day 5) you build the ParallelResearchOrchestrator and the parallel_researcher.py CLI — the Week 8 capstone. Say "Week 8, Day 5" when you're ready.
+
+## Week 8, Day 5 — Capstone Build
+
+### Phase 2 parallelism results
+Topic: "retrieval augmented generation vs fine-tuning"
+Angles decomposed: ___
+Parallel time: ___s
+Estimated sequential: ___s
+Speedup: ___x
+
+Was the speedup worth the complexity? yes/no
+
+### Phase 3 fact-checking
+Claims identified: ___
+VERIFIED: ___
+UNVERIFIED: ___
+Most interesting verified fact: ___
+
+### Report quality
+Was the synthesized report coherent? yes/no
+Did it cover all angles? yes/no
+Were sources cited? yes/no
+
+### Memory integration (Session 2)
+Facts from Session 1 appeared in /memory: yes/no
+Did Session 2 research benefit from Session 1 knowledge? yes/no
+How? ___
+
+### Comparison: Week 7 vs Week 8 for same topic
+Week 7 AgenticRAG:
+  Time: ___s
+  Depth: single thread, iterative refinement
+  Good for: ___
+
+Week 8 ParallelResearch:
+  Time: ___s
+  Breadth: multiple angles, parallel
+  Good for: ___
+
+### The unexpected behavior
+[something the system did that you didn't anticipate]
+
+### What would make this genuinely useful
+[one specific improvement that would make a real person pay for this]
+
+Final commit:
+
+bash
+pytest tests/ -v
+git add -A
+git commit -m "feat(week8): ParallelResearchOrchestrator capstone — 4-phase pipeline, parallel research, memory integration"
+git tag -a week8-capstone -m "Week 8 capstone: parallel research system with multi-agent orchestration"
+git push origin main --tags
+End of Day Checkpoint
+✅ parallel_orchestrator.py — 4-phase pipeline built
+✅ Phase 2 genuinely parallel — wall time < sequential
+✅ Phase 3 fact-checking runs in parallel
+✅ Phase 4 synthesis produces coherent structured report
+✅ Phase 5 memory integration saves to Week 6 stores
+✅ parallel_researcher.py CLI — all commands working
+✅ Session 1 built knowledge base
+✅ Session 2 showed Session 1's facts in /memory
+✅ tests/test_parallel_orchestrator.py — all passing
+✅ Full test suite green
+✅ week8-capstone tag pushed
+What Week 8 built
+Started: single-threaded AgenticRAG (Week 7)
+  One query → iterate → answer
+
+Ended: ParallelResearchOrchestrator
+  Phase 1: Sonnet decomposes topic into 3-5 angles
+  Phase 2: ThreadPoolExecutor researches all angles simultaneously
+           4 angles × 8s each = 32s sequential → 8s parallel
+  Phase 3: Parallel fact-checking of key claims
+  Phase 4: SynthesisWorker produces structured report
+  Phase 5: Week 6 FactStore + MemoryStore save findings
+
+The product:
+  A system that researches a topic more thoroughly than a 
+  single agent by investigating multiple angles simultaneously,
+  verifying key facts, and remembering what it learned for 
+  future sessions.
+
+What's still missing (Month 3 AWS deployment):
+  A web interface so others can use it
+  Persistent document storage (S3)
+  Authentication (who can research what)
+  Usage tracking and cost management per user
+
+Days 6-7 of Week 8 are two-Claude review, real-user test, and the full Month 2 retrospective — the bridge into Month 3 (AWS deployment). Say "Week 8, Day 6" when you're ready.
