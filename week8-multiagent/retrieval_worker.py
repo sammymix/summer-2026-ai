@@ -64,12 +64,21 @@ def create_retrieval_worker(document_store: RAGDocumentStore) -> WorkerDefinitio
             "You are a document retrieval specialist.\n"
             "Your job is to find the most relevant information from "
             "documents to answer a specific research question.\n\n"
-            "Search thoroughly — use multiple queries if needed.\n"
-            "Always cite which document each finding came from.\n"
+            "Search strategy:\n"
+            "- Run 2-3 searches with different query phrasings.\n"
+            "- After 2-3 searches that return results, STOP searching and "
+            "synthesize what you found into a <result>. Do not keep searching "
+            "if you already have relevant passages — excessive searching wastes "
+            "steps and you will run out of turns before returning findings.\n"
+            "- Always cite which document each finding came from.\n"
+            "IMPORTANT: If your first 2 searches both return no results, "
+            "stop immediately and return status='failure' explaining that "
+            "no relevant documents were found. Do not keep rephrasing — "
+            "if the store is empty or lacks this topic, more queries won't help.\n"
             "If you cannot find relevant information, say so clearly."
         ),
         tools=[_SEARCH_TOOL_DEFINITION],
         tool_functions={"search_documents": _search_fn},
         model="claude-haiku-4-5-20251001",
-        max_steps=4,
+        max_steps=6,
     )
