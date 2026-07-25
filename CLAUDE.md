@@ -278,7 +278,71 @@ week7-rag/
 - Agentic RAG stopping condition for repeated query must check 
   all_queries list not just last query — reformulation can 
   revisit queries from multiple steps ago
-  ## Known mistakes
+## Known mistakes
 - tests/ already has test_research_assistant.py (Week 5 capstone)
   New RAG assistant tests go in test_document_research_assistant.py
   Always check for existing test files before creating new ones
+
+## Project structure (Week 8 additions)
+week8-multiagent/
+  base_worker.py        — WorkerDefinition, WorkerResult, BaseWorker
+                          (ReAct loop, tool dispatch, structured JSON output)
+  orchestrator.py       — OrchestratorAgent: ReAct loop, delegates to
+                          workers, call_workers_parallel via ThreadPoolExecutor
+  retrieval_worker.py   — Factory → WorkerDefinition for document search
+  fact_check_worker.py  — Factory → WorkerDefinition for claim verification
+  synthesis_worker.py   — Factory → WorkerDefinition for report generation
+  research_system.py    — MultiAgentResearchSystem: wires all three workers;
+                          goal-level parallelism via a second ThreadPoolExecutor
+  agent_eval.py         — MultiAgentEvaluator + 5 eval cases
+
+## Known mistakes (Week 8)
+- <analysis> tag is intentionally not parsed by orchestrator.py run().
+  Claude generates it as chain-of-thought scaffolding to reason about
+  subtask dependencies before choosing actions. Python never reads it —
+  it influences Claude's next output but is invisible to the code.
+  Do not add extract_tag("analysis") expecting structured data.
+- run_parallel() raises ValueError on unknown worker names — this is
+  caught in run() and returned as an observation string so Claude can
+  recover. Do not remove the ValueError; the catch in run() is load-bearing.
+- future.result() inside run_parallel() must be wrapped in try/except —
+  BaseWorker.run() has its own except block so this should never fire,
+  but the wrapper ensures one worker exception cannot drop sibling results.
+- <result> and <final> tag JSON parsing uses a double-try pattern:
+  parse the full tag, then fall back to regex-extracted {...}, then
+  return status="failure" explicitly — never silently return {} or
+  treat a missing "status" key as success.
+
+## Project structure (Week 8 additions)
+week8-multiagent/
+  base_worker.py          — WorkerDefinition, WorkerResult, BaseWorker
+                            ReAct loop with structured <result> output
+                            run_with_retry() for automatic retry
+  orchestrator.py         — OrchestratorAgent: workers as tools,
+                            parallel execution via ThreadPoolExecutor,
+                            dependency analysis via prompt engineering
+  fact_check_worker.py    — FactCheckWorker: VERIFIED/UNVERIFIED/CONTRADICTED
+  synthesis_worker.py     — SynthesisWorker: no tools, single generation
+  research_system.py      — MultiAgentResearchSystem: three workers wired
+  agent_eval.py           — MultiAgentEvaluator: coordination + quality metrics
+  failure_test.py         — flaky worker recovery test
+  capstone/SPEC.md        — Week 8 capstone specification
+
+## Known mistakes (Week 8)
+- Worker exceptions in parallel calls must be caught per-future —
+  future.result() re-raises; wrap each in try/except to prevent 
+  one worker's failure from killing sibling results
+- <final> tag JSON parse failure must be caught — Claude sometimes 
+  generates malformed JSON in the final tag; fall back to raw text
+- Validate worker names before submitting to ThreadPoolExecutor —
+  unknown worker names should return failure WorkerResult immediately
+- <analysis> tag is intentionally not parsed by orchestrator code —
+  it's chain-of-thought output that improves Claude's subsequent 
+  reasoning, not structured data for code to consume
+- SynthesisWorker has max_steps=1 — BaseWorker must handle the case 
+  where <result> appears in the first response (no <action> needed)
+- run_with_retry() must modify the task description on retry — 
+  sending the identical task gets identical (failed) results
+- ThreadPoolExecutor in OrchestratorAgent needs shutdown() called 
+  on cleanup — add __del__ or use as context manager to prevent 
+  thread pool leaks

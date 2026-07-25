@@ -125,7 +125,19 @@ class OrchestratorAgent:
         results: dict[str, WorkerResult] = {}
         for future in as_completed(future_to_worker):
             worker_name = future_to_worker[future]
-            result: WorkerResult = future.result()
+            try:
+                result: WorkerResult = future.result()
+            except Exception as exc:
+                logger.exception("Worker '%s' raised unexpectedly in parallel: %s", worker_name, exc)
+                result = WorkerResult(
+                    status="failure",
+                    result=str(exc),
+                    confidence="low",
+                    sources=[],
+                    steps_taken=0,
+                    tokens_used=0,
+                    worker_name=worker_name,
+                )
             results[worker_name] = result
             print(f"[PARALLEL] {worker_name} completed ({result.status})")
 
@@ -255,6 +267,12 @@ and populate gaps — the synthesizer must acknowledge these explicitly.
             thought = extract_tag(text, "thought")
             action_tag = extract_tag(text, "action")
             final_tag = extract_tag(text, "final")
+            # Note: <analysis> tag is intentionally not parsed.
+            # Claude generates it to improve its own dependency reasoning
+            # before deciding on actions. It is chain-of-thought scaffolding,
+            # not structured data for this code to consume. The pre-filled
+            # assistant turn in history forces Claude to open with the analysis
+            # block; Python never reads what Claude wrote there.
 
             if verbose and thought:
                 print(f"\n[ORCHESTRATOR step {step}]")
@@ -262,11 +280,29 @@ and populate gaps — the synthesizer must acknowledge these explicitly.
 
             # ── terminal: final answer ─────────────────────────────────
             if final_tag:
+                result: dict | None = None
                 try:
                     result = json.loads(final_tag)
                 except json.JSONDecodeError:
                     m = re.search(r"\{.*\}", final_tag, re.DOTALL)
-                    result = json.loads(m.group()) if m else {}
+                    if m:
+                        try:
+                            result = json.loads(m.group())
+                        except json.JSONDecodeError:
+                            result = None
+                if result is None:
+                    logger.error("Orchestrator <final> tag contained unparseable JSON")
+                    return {
+                        "answer": "",
+                        "status": "failure",
+                        "error": "Orchestrator produced a <final> tag with unparseable JSON.",
+                        "total_tokens": total_tokens,
+                        "workers_used": workers_called,
+                        "orchestration_steps": step,
+                        "failed_workers": self._failed_workers,
+                        "degraded": len(self._failed_workers) > 0,
+                        "used_parallel": used_parallel,
+                    }
                 result["total_tokens"] = total_tokens
                 result["workers_used"] = workers_called
                 result["orchestration_steps"] = step
@@ -287,10 +323,22 @@ and populate gaps — the synthesizer must acknowledge these explicitly.
                         print(f"ACTION: {tool_name}('{task[:60]}')")
 
                     if tool_name == "call_workers_parallel":
-                        tasks_arg = json.loads(task)
+                        try:
+                            tasks_arg = json.loads(task)
+                        except json.JSONDecodeError:
+                            observation = f"ERROR: call_workers_parallel received invalid JSON: {task!r}"
+                            history.append({"role": "assistant", "content": text})
+                            history.append({"role": "user", "content": f"Worker result:\n{observation}"})
+                            continue
                         if len(tasks_arg) >= 2:
                             used_parallel = True
-                        parallel_results = self.run_parallel(tasks_arg)
+                        try:
+                            parallel_results = self.run_parallel(tasks_arg)
+                        except ValueError as exc:
+                            observation = f"ERROR: {exc}"
+                            history.append({"role": "assistant", "content": text})
+                            history.append({"role": "user", "content": f"Worker result:\n{observation}"})
+                            continue
                         for wname in parallel_results:
                             workers_called.append(wname)
                         obs_dict = {}

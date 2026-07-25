@@ -136,6 +136,13 @@ class MultiAgentEvaluator:
                     "expected parallel execution but system ran sequentially"
                 )
 
+            if not case.expected_parallel and used_parallel:
+                # Informational only — unexpected parallel is not a hard failure,
+                # but worth surfacing (may indicate unnecessary cost/complexity).
+                failure_reasons.append(
+                    "INFO: parallel execution used but sequential was expected"
+                )
+
             overall_pass = (
                 workers_called_score >= 0.8
                 and answer_quality >= 0.7

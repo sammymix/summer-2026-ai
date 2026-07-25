@@ -24,3 +24,5 @@ data/memory_*/
 data/episodic_*/
 data/verify_*/
 data/full_test_*/
+data/research_assistant_parallel/
+data/parallel_researcher/

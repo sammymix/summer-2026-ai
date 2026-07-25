@@ -134,11 +134,26 @@ class BaseWorker:
 
                 result_tag = extract_tag(text, "result")
                 if result_tag:
+                    parsed: dict | None = None
                     try:
                         parsed = json.loads(result_tag)
                     except json.JSONDecodeError:
                         m = re.search(r"\{.*\}", result_tag, re.DOTALL)
-                        parsed = json.loads(m.group()) if m else {}
+                        if m:
+                            try:
+                                parsed = json.loads(m.group())
+                            except json.JSONDecodeError:
+                                parsed = None
+                    if parsed is None:
+                        return WorkerResult(
+                            status="failure",
+                            result="Worker returned a <result> tag with unparseable JSON.",
+                            confidence="low",
+                            sources=[],
+                            steps_taken=steps,
+                            tokens_used=total_input + total_output,
+                            worker_name=self._def.name,
+                        )
                     return WorkerResult(
                         status=parsed.get("status", "success"),
                         result=parsed.get("result", parsed),

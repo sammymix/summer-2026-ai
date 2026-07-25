@@ -256,3 +256,39 @@ Multi-agent evals measure what single-agent evals miss:
   Did the system degrade gracefully on worker failure?
 
 Tomorrow (Day 4) is the Week 8 system review and capstone spec — cold audit of the full multi-agent stack, fixing inconsistencies before the capstone build, and designing the Week 8 capstone: a parallel research system that simultaneously investigates multiple aspects of a topic and synthesizes a comprehensive report. Say "Week 8, Day 4" when you're ready.
+## Week 8, Day 4 — System Review + Week 8 Capstone Spec
+### End of Day Checkpoint
+✅ Full test suite green before audit
+✅ Cold review identified 4 real issues
+✅ Worker exception in parallel call isolated — siblings still return
+✅ <final> JSON parse error caught — falls back to raw text
+✅ Unknown worker names return failure WorkerResult immediately
+✅ <analysis> tag documented as intentional chain-of-thought
+✅ capstone/SPEC.md written — clear phases and success criteria
+✅ CLAUDE.md updated with Week 8 known mistakes
+✅ Clean commit
+
+### The state of Week 8 going into the capstone
+Infrastructure (Days 1-4):
+  BaseWorker:         ReAct loop + structured output + retry
+  OrchestratorAgent:  workers as tools + parallel execution
+                      dependency analysis via prompt
+                      failure tracking + degraded flag
+  
+Workers built:
+  RetrievalWorker:    searches documents (Haiku, cheap)
+  FactCheckWorker:    verifies claims (Haiku, cheap)
+  SynthesisWorker:    writes reports (Sonnet, quality)
+  
+Evaluation:
+  MultiAgentEvaluator: coordination + quality + efficiency metrics
+
+Missing for capstone:
+  ParallelResearchOrchestrator: explicit 4-phase decomposition
+  Memory integration: Week 6 FactStore/MemoryStore
+  parallel_researcher.py: CLI entry point
+  
+Tomorrow (Day 5): Build the capstone
+Days 6-7: Test, review, retrospective
+
+Tomorrow (Day 5) you build the ParallelResearchOrchestrator and the parallel_researcher.py CLI — the Week 8 capstone. Say "Week 8, Day 5" when you're ready.
